@@ -13,11 +13,10 @@ import { EditorQueuePanel } from "./queue-panel";
  * token. The `EditorQueuePanel` client component takes that token and sends it
  * straight to the API, which is the sole authority on every action.
  *
- * ADR-0038: the queue the panel loads (`GET /v1/editor/queue`) is now the
- * BOUNDED escalation queue — only `lifecycle_state = 'editor_review'`, not
- * "every draft" — so a founder sees only items escalated by community
- * source-weight, virality, or an explicit pull, never the whole autonomous
- * preliminary/awaiting_sources backlog.
+ * ADR-0038, amended 2026-12-07: the queue the panel loads
+ * (`GET /v1/editor/queue`) holds every item the machine held back:
+ * `lifecycle_state` `editor_review`, `preliminary` or `awaiting_sources`.
+ * Published, dismissed and expired items are not listed.
  *
  * `API_BASE_URL` is read server-side (same default as lib/get-feed.ts) and
  * passed to the client panel; the browser never needs a public env var.

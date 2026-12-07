@@ -73,7 +73,9 @@ export default async function CheckPage({
       {claimReviewJsonLd && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(claimReviewJsonLd) }}
+          // `claimReviewed` is submitter text and JSON.stringify leaves `<` as is,
+          // so escape it or a "</script>" in a claim breaks out of this tag.
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(claimReviewJsonLd).replace(/</g, "\\u003c") }}
         />
       )}
 

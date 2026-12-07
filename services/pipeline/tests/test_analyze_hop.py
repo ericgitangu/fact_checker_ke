@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from app.fakes.fake_llm_client import FakeLlmClient
 from app.models.hop_requests import AnalyzeHopRequest, HopContent
 from app.stages.analyze import run_analyze_hop
@@ -76,3 +78,37 @@ async def test_dropped_items_sampled_for_editor_review_at_0004_e() -> None:
     req = _request(text="Isn't the government doing a great job?")
     result = await run_analyze_hop(req, llm=FakeLlmClient(), store=InMemoryIdempotencyStore())
     assert result.claims[0].sampled_for_editor_review is True
+
+
+class _AnswersNamedPerson(FakeLlmClient):
+    """Returns one checkable claim whose `named_person` key is exactly as given."""
+
+    def __init__(self, extra: str) -> None:
+        super().__init__()
+        self._extra = extra
+
+    async def complete(self, prompt: str, *, max_tokens: int = 1024) -> str:
+        assert '"named_person": true|false' in prompt  # the question is actually asked
+        return (
+            '{"language": "en", "translation_en": "x", '
+            f'"claims": [{{"text": "x", "claim_type": "checkable"{self._extra}}}]}}'
+        )
+
+
+@pytest.mark.parametrize(
+    ("extra", "expected"),
+    [
+        (', "named_person": false', False),
+        (', "named_person": true', True),
+        # Fail closed: anything but a literal JSON false goes to a human.
+        ("", True),
+        (', "named_person": null', True),
+        (', "named_person": "false"', True),
+        (', "named_person": 0', True),
+    ],
+)
+async def test_only_a_literal_false_clears_the_named_person_question(extra: str, expected: bool) -> None:
+    result = await run_analyze_hop(
+        _request(text="x"), llm=_AnswersNamedPerson(extra), store=InMemoryIdempotencyStore()
+    )
+    assert result.claims[0].named_person is expected

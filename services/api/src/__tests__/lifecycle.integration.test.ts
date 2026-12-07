@@ -13,8 +13,9 @@ import { requireIntegrationDatabaseUrl } from "./integration-env.js";
  * ADR-0038 Wave 1 lifecycle, through the REAL code paths against the live
  * `dev` DB (project guidelines "verify through the REAL code path", ADR-0019 "no mocks
  * of our own DB layer"). Covers: contract-A persistence from the verify hop
- * (flag on vs off), the editor queue being bounded to `editor_review` and
- * ordered, the approve→published / reject→dismissed lifecycle transitions, and
+ * (flag on vs off), the editor queue listing the held states (`editor_review`,
+ * `preliminary`, `awaiting_sources`) in order, the approve→published /
+ * reject→dismissed lifecycle transitions, and
  * the auto-expire sweep's two TTLs + terminal-state immunity.
  */
 const connectionString = requireIntegrationDatabaseUrl();
@@ -29,7 +30,8 @@ function fakePipelineFetch(verifyPublish: Record<string, unknown>, opts?: { cont
       ? {
           language: "en",
           translation_en: "x",
-          claims: [{ text: `claim-${randomUUID()}`, claim_type: "checkable", sampled_for_editor_review: false }],
+          // `named_person: false` = screened, nobody named (absent would fail closed).
+          claims: [{ text: `claim-${randomUUID()}`, claim_type: "checkable", sampled_for_editor_review: false, named_person: false }],
           attribution: null,
           needs_quote: false,
         }
@@ -186,16 +188,20 @@ describe.skipIf(!connectionString)("ADR-0038 status-progression lifecycle (real 
 
     const checkId = (outcome as { checkId: string }).checkId;
     const [row] = await db.select().from(schema.checks).where(eq(schema.checks.id, checkId));
-    expect(row!.lifecycleState).toBeNull();
+    // ADR-0038 amendment (2026-12-07): a held item reaches the editor whatever
+    // the flag says; the hop's thread fields are still ignored.
+    expect(row!.lifecycleState).toBe("editor_review");
     expect(row!.sourceKind).toBeNull();
     expect(row!.authoritative).toBe(true); // NOT NULL default — never silently non-authoritative
   });
 
-  it("editor queue is bounded to lifecycle_state=editor_review, ordered by virality then recency", async () => {
-    // A preliminary + an awaiting_sources must NOT appear; two editor_review
-    // items must come back highest-virality-first.
-    await seedCheck({ lifecycleState: "preliminary" });
-    await seedCheck({ lifecycleState: "awaiting_sources" });
+  it("editor queue lists editor_review plus the open held threads, ordered by virality then recency", async () => {
+    // ADR-0038 amendment (2026-12-07): preliminary / awaiting_sources are below
+    // the publish bar, so they are queued; terminal states are not.
+    const preliminary = await seedCheck({ lifecycleState: "preliminary" });
+    const awaiting = await seedCheck({ lifecycleState: "awaiting_sources" });
+    const dismissed = await seedCheck({ lifecycleState: "dismissed" });
+    const expired = await seedCheck({ lifecycleState: "archived_expired" });
     const lowViral = await seedCheck({ lifecycleState: "editor_review", viralityScore: "1.0" });
     const highViral = await seedCheck({ lifecycleState: "editor_review", viralityScore: "9.0" });
 
@@ -203,12 +209,10 @@ describe.skipIf(!connectionString)("ADR-0038 status-progression lifecycle (real 
     const ids = queue.map((q) => q.checkId);
     expect(ids).toContain(highViral);
     expect(ids).toContain(lowViral);
-    // No preliminary/awaiting_sources leaked in.
-    const queued = await db
-      .select({ id: schema.checks.id, state: schema.checks.lifecycleState })
-      .from(schema.checks)
-      .where(eq(schema.checks.lifecycleState, "preliminary"));
-    for (const p of queued) expect(ids).not.toContain(p.id);
+    expect(ids).toContain(preliminary);
+    expect(ids).toContain(awaiting);
+    expect(ids).not.toContain(dismissed);
+    expect(ids).not.toContain(expired);
     // Virality ordering: high before low.
     expect(ids.indexOf(highViral)).toBeLessThan(ids.indexOf(lowViral));
   });

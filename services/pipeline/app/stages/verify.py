@@ -119,7 +119,7 @@ def _editorial_lifecycle(
     """
     if auto_publish:
         if named_person_involved:
-            # Named-person clear routes to the bounded editor queue (ADR-0038
+            # Named-person clear routes to the editor queue (ADR-0038
             # transition table: preliminary·awaiting_sources → editor_review,
             # [C]/[A]/[E], "never auto"). NOT "published".
             return "editor_review", None, False

@@ -11,12 +11,14 @@ export type EditorialResult<T> = { ok: true; value: T } | { ok: false; error: { 
 const RIGHT_OF_REPLY_WINDOW_MS = 48 * 60 * 60 * 1000;
 
 /**
- * ADR-0038 (correction to ADR-0025 §2): the editor queue is the BOUNDED
- * escalation queue — ONLY `lifecycle_state = 'editor_review'`, NOT "every
- * draft". With preliminary + awaiting_sources now materialised as autonomous
- * public threads, "every draft" would be the entire backlog and drown a solo
- * founder — the opposite of autonomy-first. Only items escalated by community
- * source-weight, virality, or an explicit editor pull reach `editor_review`.
+ * ADR-0038, amended 2026-12-07: the editor queue is every item the machine held
+ * back — `editor_review` (named person, escalated, or held with no public
+ * thread) plus the open `preliminary` / `awaiting_sources` threads, which are by
+ * definition below the publish bar. Published, dismissed and expired items are
+ * not listed.
+ *
+ * TECH DEBT: unpaginated, and one claims query per item (N+1). Tolerable at
+ * pilot volume only; the fix is a LIMIT/cursor plus one `inArray` claims query.
  *
  * Order by `(virality_score DESC, last_activity_at DESC)`, both NULLS LAST so a
  * scored/recently-touched escalation ranks above an unscored/stale one (the
@@ -27,7 +29,7 @@ export async function getEditorQueue(db: Database): Promise<EditorQueueItem[]> {
   const draftChecks = await db
     .select()
     .from(schema.checks)
-    .where(eq(schema.checks.lifecycleState, "editor_review"))
+    .where(inArray(schema.checks.lifecycleState, ["editor_review", "preliminary", "awaiting_sources"]))
     .orderBy(
       sql`${schema.checks.viralityScore} desc nulls last`,
       sql`${schema.checks.lastActivityAt} desc nulls last`,

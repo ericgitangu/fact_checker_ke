@@ -93,6 +93,15 @@ async function seedCheck(
       lastActivityAt: new Date(),
     })
     .returning();
+  // Screened, nobody named. A check with no claim row is treated as unscreened
+  // and is never auto-published (see review-gate.integration.test.ts).
+  await db.insert(schema.claims).values({
+    orgId: ORG_ID,
+    checkId: check!.id,
+    text: "a crowdsourced claim thread",
+    claimType: "checkable",
+    namedPerson: false,
+  });
   return { submissionId, checkId: check!.id };
 }
 

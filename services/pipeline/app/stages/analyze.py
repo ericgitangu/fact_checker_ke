@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import math
 import os
+from typing import Any
 
 from pydantic import ValidationError
 
@@ -44,7 +45,8 @@ class AnalyzeHopError(Exception):
     auto-processed)."""
 
 
-def _parse_and_validate(raw: str) -> tuple[str, str, list[dict[str, str]]]:
+# `Any` values: these are raw model-emitted JSON; DetectedClaim validates them.
+def _parse_and_validate(raw: str) -> tuple[str, str, list[dict[str, Any]]]:
     payload = json.loads(strip_code_fences(raw))  # raises json.JSONDecodeError on malformed JSON
     if not isinstance(payload, dict):
         raise TypeError("analyze completion is not a JSON object")
@@ -135,7 +137,16 @@ async def run_analyze_hop(
         try:
             raw, usage = await llm.complete_with_usage(prompt, stage="analyze", max_tokens=1024)
             language, translation_en, raw_claims = _parse_and_validate(raw)
-            detected = [DetectedClaim(text=c["text"], claim_type=c["claim_type"]) for c in raw_claims]
+            # Fail closed: only a literal JSON `false` clears the named-person
+            # question; a missing, null or non-boolean answer counts as "yes".
+            detected = [
+                DetectedClaim(
+                    text=c["text"],
+                    claim_type=c["claim_type"],
+                    named_person=c.get("named_person") is not False,
+                )
+                for c in raw_claims
+            ]
             detected = _apply_editor_sampling(detected)
             result = AnalyzeResult(
                 language=language,

@@ -45,7 +45,8 @@ export function normalizeClaim(text: string): string {
 export interface AnalyzeHopResponseBody {
   language: string;
   translation_en: string;
-  claims: Array<{ text: string; claim_type: string; sampled_for_editor_review: boolean }>;
+  // `named_person` is optional on purpose: an absent answer is treated as "yes".
+  claims: Array<{ text: string; claim_type: string; sampled_for_editor_review: boolean; named_person?: boolean }>;
   attribution: string | null;
   needs_quote: boolean;
 }
@@ -286,12 +287,17 @@ export async function runSubmissionOrchestration(
   // The analyze hop's detected language (ISO, e.g. "sw"); persisted on the check so
   // a later crowdsourced re-verify grounds in the ORIGINAL language, not "en".
   const detectedLanguage = analyze.language && analyze.language !== "unknown" ? analyze.language : "en";
+  // Review gate, named-person half. ANY detected claim counts, not only the one
+  // being verified: "he took the money" can lean on a name in the sentence
+  // before it. Fail closed: only a literal `false` on every claim clears it, so a
+  // missing or malformed answer (e.g. from an older pipeline) means "a person".
+  const namedPersonInvolved = analyze.claims.some((c) => c.named_person !== false);
   const verify = await postJson<VerifyHopResponseBody>(fetchImpl, `${args.pipelineBaseUrl}/hops/verify`, {
     submission_id: event.submission_id,
     org_id: event.org_id,
     claim_text: claimText,
     language: detectedLanguage,
-    named_person_involved: false,
+    named_person_involved: namedPersonInvolved,
   });
 
   // Feed-quality (reused-check path, 1b): the pipeline's embedding dedup
@@ -314,7 +320,7 @@ export async function runSubmissionOrchestration(
 
   // ADR-0038 contract A: read the verify hop's editorial-lifecycle fields —
   // but ONLY when FEATURE_PRELIMINARY_THREADS is on (otherwise ship dark: the
-  // fields are ignored and the item falls back to today's held-draft path).
+  // fields are ignored, except by the review gate below).
   //
   // What we persist on INSERT:
   //   - `source_kind` + `authoritative` are orthogonal to the publish gate and
@@ -327,16 +333,38 @@ export async function runSubmissionOrchestration(
   //     expiry sweep reads.
   const lifecycleOn = args.featurePreliminaryThreads === true;
   const hopLifecycle = lifecycleOn ? (verify.publish.lifecycle ?? null) : null;
-  const initialLifecycleState: NonNullable<(typeof schema.checks.$inferSelect)["lifecycleState"]> | null =
-    hopLifecycle === "preliminary" ||
-    hopLifecycle === "awaiting_sources" ||
-    hopLifecycle === "dismissed" ||
-    // editor_review: the pipeline routes a named-person/escalated item here. It
-    // is a NON-publish state — persisted so the item enters the bounded editor
-    // queue, and the publish gate below is suppressed so it is NEVER auto-published.
-    hopLifecycle === "editor_review"
+
+  // A PUBLISHED check must cite at least one source (ADR-0031 AT-0031-1,
+  // enforced by CheckSchema.superRefine at read time). So an un-cited verdict
+  // is NEVER auto-published here — it is held as a draft for an editor,
+  // regardless of the pipeline's confidence-based auto_publish decision.
+  // Fail-closed: this is the publish-time half of the invariant the schema
+  // enforces at read time.
+  const evidenceItems = verify.evidence ?? [];
+  const hasEvidence = evidenceItems.length > 0;
+  // ADR-0034: context leads a published artifact, so (belt-and-suspenders to
+  // the pipeline's own rating-implies-context assertion) a verdict with no
+  // context is never auto-published — held for an editor instead.
+  const hasContext = typeof verify.verdict?.context === "string" && verify.verdict.context.trim().length > 0;
+  const publishable = hasEvidence && hasContext;
+
+  // REVIEW GATE (ADR-0038 amendment 2026-12-07). Deliberately independent of
+  // FEATURE_PRELIMINARY_THREADS: that flag decides whether a held item is also a
+  // public thread, never whether a human sees it or whether a named person can
+  // be auto-published. So the hop's `editor_review` is honoured with the flag off.
+  const editorOnly = namedPersonInvolved || verify.publish.lifecycle === "editor_review";
+  const clearedForAutoPublish = !editorOnly && verify.publish.auto_publish === true && publishable;
+
+  // `editor_review` is a NON-publish state: the item enters the editor queue and
+  // the publish gate below is closed. A held item with no public-thread state of
+  // its own (below the bar, un-cited, context-less) goes there too.
+  const initialLifecycleState: NonNullable<(typeof schema.checks.$inferSelect)["lifecycleState"]> | null = editorOnly
+    ? "editor_review"
+    : hopLifecycle === "preliminary" || hopLifecycle === "awaiting_sources" || hopLifecycle === "dismissed"
       ? hopLifecycle
-      : null;
+      : clearedForAutoPublish
+        ? null
+        : "editor_review";
   const hopSourceKind = lifecycleOn ? (verify.publish.source_kind ?? null) : null;
   // `authoritative` is NOT NULL (default true): a null/absent hop value keeps
   // the row authoritative; only an explicit `false` marks it non-authoritative.
@@ -406,15 +434,27 @@ export async function runSubmissionOrchestration(
     throw new Error("insert into checks returned no row");
   }
 
-  // Fail-closed defence in depth: `verify.verdict.rating` must be
-  // present whenever `summary` is (DraftVerdictOutput only has
-  // `rating: null` for the named-person pre-approval case, which this
-  // orchestrator sends `named_person_involved: false` for) — but if the
-  // pipeline ever violates that contract, enactPublishDecision's OWN
-  // fail-closed rule (missing summary) can't catch a missing RATING, so
-  // this must never fabricate one.
+  // Records the named-person screening on the check. The editor queue's badge,
+  // the public rating redaction, approve's attribution + right-of-reply gates,
+  // re-verify and the ADR-0021 retention sweep all read this row; no row reads
+  // as "never screened". Written before any publish step (same non-atomic window
+  // as the evidence rows below).
+  await args.db.insert(schema.claims).values({
+    orgId: event.org_id,
+    checkId: check.id,
+    text: claimText,
+    claimType: "checkable",
+    namedPerson: namedPersonInvolved,
+    attribution: analyze.attribution === "unverified" ? "unverified" : "not_applicable",
+  });
+
+  // Fail-closed defence in depth: `verify.verdict.rating` must be present
+  // whenever `summary` is — except a named-person draft, which may arrive
+  // unrated (ADR-0004 #5) and is already bound for the editor queue. Otherwise
+  // enactPublishDecision's OWN fail-closed rule (missing summary) can't catch a
+  // missing RATING, so this must never fabricate one.
   const rating = verify.verdict?.rating;
-  if (!rating) {
+  if (!rating && initialLifecycleState !== "editor_review") {
     await advance("verifying", "failed");
     return { kind: "verify_rejected_no_check_created", reason: "verdict had no rating to enact" };
   }
@@ -425,7 +465,6 @@ export async function runSubmissionOrchestration(
   // it. (Not wrapped in one tx with the check insert / enactment: same
   // non-atomic window as the pre-existing enactment step; a crash here is
   // recovered by QStash's retry of the whole orchestrate call.)
-  const evidenceItems = verify.evidence ?? [];
   for (const ev of evidenceItems) {
     const [src] = await args.db
       .insert(schema.sources)
@@ -447,18 +486,14 @@ export async function runSubmissionOrchestration(
     });
   }
 
-  // A PUBLISHED check must cite at least one source (ADR-0031 AT-0031-1,
-  // enforced by CheckSchema.superRefine at read time). So an un-cited verdict
-  // is NEVER auto-published here — it is held as a draft for an editor,
-  // regardless of the pipeline's confidence-based auto_publish decision.
-  // Fail-closed: this is the publish-time half of the invariant the schema
-  // enforces at read time.
-  const hasEvidence = evidenceItems.length > 0;
-  // ADR-0034: context leads a published artifact, so (belt-and-suspenders to
-  // the pipeline's own rating-implies-context assertion) a verdict with no
-  // context is never auto-published — held for an editor instead.
-  const hasContext = typeof verify.verdict?.context === "string" && verify.verdict.context.trim().length > 0;
-  const publishable = hasEvidence && hasContext;
+  if (!rating) {
+    await advance("verifying", "ready");
+    return {
+      kind: "check_created",
+      checkId: check.id,
+      enactment: { kind: "left_pending", reason: "held for editor review: unrated draft" },
+    };
+  }
 
   const enactment = await enactPublishDecision(args.db, {
     checkId: check.id,
@@ -468,16 +503,12 @@ export async function runSubmissionOrchestration(
     summary,
     riskTier: verify.publish.risk_tier,
     decision: {
-      // HARD INVARIANT (never auto-publish a named person): when the pipeline
-      // routes an item to editor_review (named-person/escalated), suppress
-      // auto-publish here regardless of the pipeline's confidence-based
-      // auto_publish flag — a named-person claim that clears the band is held
-      // for a human editor, never published by an autonomous edge. This is the
-      // API-side half of the pipeline's editor_review guard; enactPublishDecision
-      // itself trusts `autoPublish`, so the gate must be applied here.
-      autoPublish: verify.publish.auto_publish && publishable && hopLifecycle !== "editor_review",
+      // HARD INVARIANT (never auto-publish a named person): a named-person or
+      // escalated item is held for a human editor even when it clears the band.
+      // enactPublishDecision trusts `autoPublish`, so the gate is applied here.
+      autoPublish: clearedForAutoPublish,
       reason:
-        hopLifecycle === "editor_review"
+        editorOnly
           ? "held for editor review: named-person / escalated item routed to the editor queue (never auto-published)"
           : publishable
             ? verify.publish.reason
