@@ -32,6 +32,9 @@ def pg_conn() -> Iterator[psycopg.Connection]:
                 "('00000000-0000-0000-0000-000000000001', 'default') "
                 "ON CONFLICT (id) DO NOTHING"
             )
+            # Other tests record spend without this fixture; start clean so
+            # the breaker assertions do not depend on test order.
+            cur.execute("DELETE FROM engine_spend_daily")
         conn.commit()
         yield conn
     finally:

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildApp } from "../app.js";
 import { InMemoryEntitlementRepository } from "../repositories/in-memory.js";
 import { hashDeviceToken } from "../lib/device-token.js";
+import { darajaTimestamp } from "../lib/billing/mpesa.js";
 import type { MpesaConfig, ResolvedConfig, StripeConfig } from "../config.js";
 
 const MPESA_CONFIGURED: MpesaConfig = {
@@ -51,7 +52,7 @@ function callbackBody(checkoutRequestId: string, resultCode = 0): string {
                 Item: [
                   { Name: "Amount", Value: 200 },
                   { Name: "MpesaReceiptNumber", Value: "QX1" },
-                  { Name: "TransactionDate", Value: 20261005100000 },
+                  { Name: "TransactionDate", Value: Number(darajaTimestamp(new Date())) },
                   { Name: "PhoneNumber", Value: 254708123456 },
                 ],
               },
