@@ -41,9 +41,9 @@ jobs:
           # affected detection inaccurate or fail entirely.
           fetch-depth: 0
           filter: blob:none
+      # Version comes from package.json "packageManager"; passing `version`
+      # as well makes the action fail.
       - uses: pnpm/action-setup@v4
-        with:
-          version: 9
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -69,9 +69,9 @@ jobs:
       - name: moon ci
         run: |
           if [ -n "${{ github.event.pull_request.base.sha }}" ]; then
-            moon ci --base "${{ github.event.pull_request.base.sha }}" --head "${{ github.sha }}"
+            pnpm exec moon ci --base "${{ github.event.pull_request.base.sha }}" --head "${{ github.sha }}"
           else
-            moon ci
+            pnpm exec moon ci
           fi
       # The integration step below calls `test:integration` DIRECTLY (via
       # pnpm --filter), NOT through moon -- so it must not rely on the
@@ -86,7 +86,7 @@ jobs:
       # is a cache hit when `moon ci` already built it, and guarantees a
       # current dist regardless of the affected set.
       - name: Build @fact-checker-ke/db (+ core) so the integration tests import a current dist
-        run: moon run db:build
+        run: pnpm exec moon run db:build
       - name: Test (integration, real Postgres)
         run: pnpm --filter @fact-checker-ke/api test:integration
   contracts-drift:
@@ -97,9 +97,9 @@ jobs:
         with:
           fetch-depth: 0
           filter: blob:none
+      # Version comes from package.json "packageManager"; passing `version`
+      # as well makes the action fail.
       - uses: pnpm/action-setup@v4
-        with:
-          version: 9
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -149,27 +149,27 @@ jobs:
           load: true
           tags: fact-checker-ke/pipeline:ci
       - name: Trivy scan — API image (fail on CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: fact-checker-ke/api:ci
           severity: CRITICAL
           exit-code: "1"
       - name: Trivy scan — API image (report HIGH, non-blocking)
         if: always()
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: fact-checker-ke/api:ci
           severity: HIGH
           exit-code: "0"
       - name: Trivy scan — pipeline image (fail on CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: fact-checker-ke/pipeline:ci
           severity: CRITICAL
           exit-code: "1"
       - name: Trivy scan — pipeline image (report HIGH, non-blocking)
         if: always()
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: fact-checker-ke/pipeline:ci
           severity: HIGH

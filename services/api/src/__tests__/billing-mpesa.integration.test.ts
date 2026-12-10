@@ -3,6 +3,7 @@ import { buildApp } from "../app.js";
 import { createDb, schema } from "@fact-checker-ke/db";
 import { eq } from "drizzle-orm";
 import { generateDeviceToken } from "../lib/device-token.js";
+import { darajaTimestamp } from "../lib/billing/mpesa.js";
 import { requireIntegrationDatabaseUrl } from "./integration-env.js";
 import type { MpesaConfig, ResolvedConfig } from "../config.js";
 
@@ -69,7 +70,7 @@ describe.skipIf(!connectionString)("M-Pesa callback → entitlement grant (integ
               Item: [
                 { Name: "Amount", Value: 200 },
                 { Name: "MpesaReceiptNumber", Value: "QINT1" },
-                { Name: "TransactionDate", Value: 20261005100000 },
+                { Name: "TransactionDate", Value: Number(darajaTimestamp(new Date())) },
                 { Name: "PhoneNumber", Value: 254708123456 },
               ],
             },
