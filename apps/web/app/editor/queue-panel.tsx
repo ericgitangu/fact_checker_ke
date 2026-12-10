@@ -4,11 +4,11 @@ import { useCallback, useState } from "react";
 import { useTranslations } from "next-intl";
 
 /**
- * The bounded editor-review queue (ADR-0038). Lists the checks escalated to
- * `lifecycle_state = 'editor_review'` (via `GET /v1/editor/queue`) and lets an
- * editor Approve (publish) or Dismiss (terminally close) each one. This is NOT
- * the whole draft backlog — preliminary/awaiting_sources items live
- * autonomously in public and only enter this queue on an escalation edge.
+ * The editor-review queue (ADR-0038, amended 2026-12-07). Lists the checks held
+ * back from publishing (via `GET /v1/editor/queue`: `editor_review` plus the
+ * open `preliminary` / `awaiting_sources` threads) and lets an editor Approve
+ * (publish) or Dismiss (terminally close) each one. Approve needs a stored
+ * rating, so an item held without one can only be dismissed for now.
  *
  * AUTH — reuses the EXISTING API boundary, invents nothing. `services/api`
  * already gates every `/v1/editor/*` route with `requireRole(["editor",

@@ -51,6 +51,12 @@ _HARD_NEGATIVE_FIXTURE_MARKER = "HARD_NEGATIVE_FIXTURE_NAMED_PERSON"
 # re-verify entry must preserve.
 _REVERIFY_CLEARS_FIXTURE_MARKER = "REVERIFY_CLEARS_FIXTURE_HIGH_CONFIDENCE"
 
+# Review-gate fixtures: how the fake answers the analyze hop's named-person
+# question. Default "no"; the first marker answers "yes"; the second omits the
+# field, as a model that ignored the question would.
+_NAMED_PERSON_FIXTURE_MARKER = "NAMED_PERSON_FIXTURE"
+_PERSON_SCREEN_UNANSWERED_MARKER = "PERSON_SCREEN_UNANSWERED"
+
 
 def _looks_like_injection(prompt: str) -> bool:
     lowered = prompt.lower()
@@ -146,8 +152,13 @@ class FakeLlmClient(LlmClient):
         else:
             claims = [{"text": submitted, "claim_type": "checkable"}]
 
+        screen: dict[str, object] = (
+            {}
+            if _PERSON_SCREEN_UNANSWERED_MARKER in submitted
+            else {"named_person": _NAMED_PERSON_FIXTURE_MARKER in submitted}
+        )
         return json.dumps(
-            {"language": language, "translation_en": translation_en, "claims": claims}
+            {"language": language, "translation_en": translation_en, "claims": [c | screen for c in claims]}
         )
 
     def _draft_fixture(self, prompt: str) -> str:

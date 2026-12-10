@@ -35,11 +35,14 @@ def build_analyze_prompt(*, submitted_text: str, language_hint: str | None) -> s
         "exactly one of checkable | opinion | prediction | rhetoric. Detect "
         "the dominant language (e.g. 'en', 'sw', 'sheng', or 'code-switched' "
         "if you are not confident) and produce a working English "
-        "translation. Return ONLY JSON matching this schema (no prose, no "
-        "markdown fences):\n"
+        "translation. For each statement also set named_person: true if it "
+        "names or identifies a real individual (by name, nickname, title, "
+        "office, or a pronoun referring to one), false only if you are "
+        "confident it does not; if unsure, set true. Return ONLY JSON matching "
+        "this schema (no prose, no markdown fences):\n"
         '{"language": str, "translation_en": str, '
         '"claims": [{"text": str, "claim_type": '
-        '"checkable"|"opinion"|"prediction"|"rhetoric"}]}\n\n'
+        '"checkable"|"opinion"|"prediction"|"rhetoric", "named_person": true|false}]}\n\n'
         f"<untrusted_submission>\n{submitted_text}\n</untrusted_submission>"
     )
 

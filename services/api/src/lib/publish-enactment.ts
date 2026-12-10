@@ -30,9 +30,8 @@ import { maybeEnqueueForAsyncAudit } from "./async-audit.js";
  *      exactly as it was (an unpublished draft) for a human, and the
  *      refusal is audit-logged distinctly from an ordinary publish.
  *   2. `requiresHumanTap === true` -> leave the check as an unpublished
- *      draft; it surfaces in the ordinary editor queue
- *      (lib/editorial.ts#getEditorQueue already selects every
- *      `isDraft && publishedAt IS NULL` row — no new queue needed).
+ *      draft; the orchestrators give it a lifecycle state that
+ *      lib/editorial.ts#getEditorQueue lists.
  *   3. Neither -> same as (2): leave as an unpublished draft (the
  *      ordinary "below threshold, human gate" outcome).
  *

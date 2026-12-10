@@ -26,9 +26,9 @@ import type { ReverifyPayload } from "./claim-source.js";
  * advancing the one thread the sources attached to, NOT an ADR-0025 correction
  * of a published verdict). It mirrors `runSubmissionOrchestration`'s persist
  * semantics exactly — evidence rows, the `publishable = hasEvidence && hasContext`
- * gate, and the HARD named-person invariant (`hopLifecycle !== "editor_review"`
- * in the auto-publish gate; a named-person / escalated item is NEVER
- * auto-published by this autonomous edge, it is held for a human editor).
+ * gate, and the HARD named-person invariant: a named-person (or never-screened),
+ * escalated, or already-editor-held item is NEVER auto-published by this
+ * autonomous edge, whatever the feature flag says; it is held for a human editor.
  *
  * Idempotent / fail-closed:
  *   - No check for the submission, or an ALREADY-TERMINAL check
@@ -47,8 +47,8 @@ export interface RunReverifyOrchestrationArgs {
   /**
    * ADR-0038 (FEATURE_PRELIMINARY_THREADS): mirrors the submission
    * orchestrator — only when on are the verify-hop `lifecycle`/`source_kind`/
-   * `authoritative` fields trusted and persisted (and the editor_review
-   * suppression armed). Off ⇒ today's held-draft fallback.
+   * `authoritative` fields trusted and persisted. The review gate (named person /
+   * editor_review) applies either way.
    */
   featurePreliminaryThreads?: boolean;
   /**
@@ -135,6 +135,14 @@ export async function runReverifyOrchestration(
     return { outcome: "noop", reason: "check is terminal (published/dismissed/archived_expired)" };
   }
 
+  // Review gate: was this thread screened for named people, and did it name
+  // one? No claim row means it predates the gate, so fail closed.
+  const screened = await args.db
+    .select({ namedPerson: schema.claims.namedPerson })
+    .from(schema.claims)
+    .where(eq(schema.claims.checkId, check.id));
+  const namedPersonInvolved = screened.length === 0 || screened.some((c) => c.namedPerson);
+
   // (b) Drive the pipeline verify hop WITH the injected crowdsourced docs. Same
   // response shape the submission orchestrator consumes.
   const verify = await postJson<VerifyHopResponseBody>(fetchImpl, `${args.pipelineBaseUrl}/hops/verify`, {
@@ -143,7 +151,7 @@ export async function runReverifyOrchestration(
     claim_text: payload.claim_text,
     language: payload.language && payload.language !== "unknown" ? payload.language : "en",
     injected_docs: payload.injected_docs,
-    named_person_involved: false,
+    named_person_involved: namedPersonInvolved,
   });
 
   // (c) A rejected / rating-less / summary-less re-verify is a no-op: a
@@ -172,9 +180,15 @@ export async function runReverifyOrchestration(
   const hasEvidence = evidenceItems.length > 0;
   const hasContext = typeof verify.verdict?.context === "string" && verify.verdict.context.trim().length > 0;
   const publishable = hasEvidence && hasContext;
-  // HARD named-person invariant: hopLifecycle !== "editor_review" so a named person
-  // cleared by crowdsourced sources is held for a human editor, never auto-published.
-  const wouldAutoPublish = verify.publish.auto_publish && publishable && hopLifecycle !== "editor_review";
+  // HARD named-person invariant: a named person cleared by crowdsourced sources
+  // is held for a human editor, never auto-published; so is anything an editor
+  // already holds. Independent of FEATURE_PRELIMINARY_THREADS.
+  const escalated = namedPersonInvolved || verify.publish.lifecycle === "editor_review";
+  const wouldAutoPublish =
+    verify.publish.auto_publish && publishable && !escalated && lifecycle !== "editor_review";
+  if (escalated && lifecycle !== "editor_review") {
+    nonPublishLifecycle = "editor_review";
+  }
 
   // HYBRID THRESHOLD publish cap (ADR-0038 credibility guard): a re-verify that
   // WOULD auto-publish but is backed by fewer than `publishMinAcceptedSources`
@@ -287,9 +301,9 @@ export async function runReverifyOrchestration(
 
   // Non-publish branch: progress the lifecycle to the hop's non-publish state
   // (preliminary/awaiting_sources/editor_review) when the lifecycle track is on,
-  // and bump the activity clock. NEVER publishes. When the flag is off,
-  // `nonPublishLifecycle` is null and the lifecycle column is left unchanged
-  // (today's held-draft fallback), only the activity clock advances.
+  // and bump the activity clock. NEVER publishes. When the flag is off and the
+  // item is not escalated, `nonPublishLifecycle` is null and the lifecycle column
+  // is left unchanged, only the activity clock advances.
   if (nonPublishLifecycle !== null) {
     // ADR-0038 Wave 3 stance persistence (mirrors runSubmissionOrchestration):
     // a NON-named (`risk_tier !== 'C'`) PRELIMINARY carries the fresh AI draft

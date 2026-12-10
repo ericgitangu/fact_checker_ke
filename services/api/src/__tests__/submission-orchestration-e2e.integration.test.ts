@@ -422,7 +422,7 @@ describe.skipIf(!connectionString)(
       const [check] = await db.select().from(schema.checks).where(eq(schema.checks.submissionId, submissionId));
       expect(check!.isDraft).toBe(true); // HELD, never published
       expect(check!.publishedAt).toBeNull();
-      expect(check!.lifecycleState).toBe("editor_review"); // routed to the bounded editor queue
+      expect(check!.lifecycleState).toBe("editor_review"); // routed to the editor queue
     }, 30_000);
 
     it("a non-checkable (rhetoric/injection) submission never reaches /hops/verify and never publishes, through the REAL relay", async () => {

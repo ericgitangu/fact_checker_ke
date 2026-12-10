@@ -341,3 +341,33 @@ per-call rows is in progress alongside these changes.
 defamation complaint (re-tighten publish threshold or named gate); grounded
 tiering mis-crediting a spoofed/low-quality domain as tier≤2 (harden
 `tier_for_url` host matching — today it uses a substring fallback).
+
+## Amendments (2026-12-07) — human review gate
+
+**Problem found.** The named-person route never fired: the API sent
+`named_person_involved: false` to the verify hop and nothing detected named
+people. The API also dropped the hop's `editor_review` unless
+`FEATURE_PRELIMINARY_THREADS` was on (default off), and below-bar items never
+reached the editor queue.
+
+**Decision.**
+
+- The analyze hop answers `named_person` per statement. Only a literal `false`
+  clears it; missing or malformed means "a person".
+- A named-person or escalated item is `editor_review` and is never
+  auto-published, by first pass or re-verify, whatever the flag says. A check
+  with no claim row was never screened and re-verify treats it the same way.
+- A held item with no public-thread state of its own is `editor_review`.
+- This **replaces the bounded queue** described above: the queue now also lists
+  `preliminary` and `awaiting_sources`, since both are below the publish bar.
+
+**Trade-offs accepted.** The queue grows with the backlog (unpaginated). Detection
+is one unmeasured LLM judgement: a false "no" on an above-bar claim still
+auto-publishes.
+
+**Known gap.** Items stored without a rating (every `editor_review` item the
+orchestrators create, and `awaiting_sources`) can be dismissed but not approved:
+`approveCheck` returns `no_rating`.
+
+**Review trigger.** An auto-published check that names a person; the queue
+outgrowing what the editor clears inside the expiry window.

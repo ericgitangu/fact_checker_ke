@@ -37,6 +37,9 @@ class DetectedClaim(BaseModel):
 
     text: str = Field(min_length=1, max_length=2000)
     claim_type: ClaimType
+    # Review gate (ADR-0004/0033): does this statement name or identify a real
+    # person? Defaults True so that anything unanswered goes to a human.
+    named_person: bool = True
     # Sampling gate (ADR-0004 AT-0004-E / ADR-0023 §5): at least 10% of
     # dropped (non-checkable) items are flagged for editor review so a
     # misclassification doesn't silently vanish.
