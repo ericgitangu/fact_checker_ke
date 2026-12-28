@@ -21,10 +21,10 @@ jobs:
           tags: pipeline:boot
       - name: Boot and health check
         run: |
-          docker run -d --name p -p 8000:8000 -e PIPELINE_CALLBACK_SECRET=boot-test pipeline:boot
+          docker run -d --name boot -p 8000:8000 -e PIPELINE_CALLBACK_SECRET=boot-test pipeline:boot
           for i in $(seq 1 30); do curl -fsS localhost:8000/health && break; sleep 2; done
-          curl -fsS localhost:8000/health || { docker logs p; exit 1; }
-          docker exec p /app/.venv/bin/python3 -c "import c2pa, certifi; print('native imports ok, certifi', certifi.__version__)"
+          curl -fsS localhost:8000/health || { docker logs boot; exit 1; }
+          docker exec boot /app/.venv/bin/python3 -c "import c2pa, certifi; print('native imports ok, certifi', certifi.__version__)"
       - uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: pipeline:boot
