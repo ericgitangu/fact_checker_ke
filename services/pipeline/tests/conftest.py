@@ -14,6 +14,9 @@ from collections.abc import Iterator
 import psycopg
 import pytest
 
+# Route tests exercise hop behaviour, not caller auth (see test_caller_guard.py).
+os.environ.setdefault("PIPELINE_ALLOW_UNAUTHENTICATED", "true")
+
 
 @pytest.fixture
 def pg_conn() -> Iterator[psycopg.Connection]:

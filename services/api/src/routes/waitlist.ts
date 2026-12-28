@@ -2,21 +2,19 @@ import type { FastifyInstance } from "fastify";
 import { WaitlistSignupInputSchema } from "@fact-checker-ke/core";
 import type { WaitlistRepository } from "../repositories/types.js";
 import type { RateLimiter } from "../rate-limit.js";
+import { clientIp } from "../lib/client-ip.js";
 
 export async function waitlistRoutes(
   app: FastifyInstance,
-  deps: { waitlist: WaitlistRepository; rateLimiter: RateLimiter },
+  deps: {
+    waitlist: WaitlistRepository;
+    rateLimiter: RateLimiter;
+    globalRateLimiter?: RateLimiter;
+    bffProxySecret?: string | null;
+  },
 ): Promise<void> {
   app.post("/v1/waitlist", async (request, reply) => {
-    // x-forwarded-for can carry a comma-separated chain behind a proxy;
-    // the first entry is the original client. Falls back to the raw
-    // socket address for direct/local connections (tests, dev).
-    const forwardedFor = request.headers["x-forwarded-for"];
-    const clientIp =
-      (typeof forwardedFor === "string" ? forwardedFor.split(",")[0]?.trim() : undefined) ??
-      request.ip;
-
-    const allowed = await deps.rateLimiter.check(clientIp);
+    const allowed = await deps.rateLimiter.check(clientIp(request, deps.bffProxySecret));
     if (!allowed) {
       return reply.status(429).send({ error: "rate_limited", message: "Too many requests. Try again shortly." });
     }
@@ -27,6 +25,10 @@ export async function waitlistRoutes(
         error: "validation_error",
         issues: parseResult.error.issues,
       });
+    }
+
+    if (deps.globalRateLimiter && !(await deps.globalRateLimiter.check("all"))) {
+      return reply.status(429).send({ error: "rate_limited", message: "Too many requests. Try again later." });
     }
 
     const result = await deps.waitlist.join(parseResult.data);

@@ -4,6 +4,7 @@ import { verifyRecaptcha } from "../../../lib/recaptcha";
 import { sendEmail } from "../../../lib/email/send";
 import { renderEarlyAdopterAckEmail } from "../../../lib/email/early-adopter-ack";
 import { SITE_URL } from "../../../lib/site";
+import { bffClientHeaders } from "../../../lib/bff-headers";
 
 /**
  * The only sender Resend allows WITHOUT a verified domain. Used for the
@@ -147,6 +148,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         "content-type": "application/json",
         ...(forwardedFor ? { "x-forwarded-for": forwardedFor } : {}),
         ...(realIp ? { "x-real-ip": realIp } : {}),
+        ...bffClientHeaders(request),
       },
       body: JSON.stringify(parsed.data),
       cache: "no-store",

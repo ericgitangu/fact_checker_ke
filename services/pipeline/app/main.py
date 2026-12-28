@@ -21,6 +21,7 @@ from app.clients.youtube_fetch_source import YouTubeFetchSource
 from app.config import UnpaidGeminiUsageError, assert_no_unpaid_gemini_usage
 from app.fakes.fake_abuse_scan import FakeAbuseScan
 from app.fakes.fake_synthetic_media import FakeSyntheticMediaDetector
+from app.guards import CallerGuardMiddleware
 from app.models.hop_requests import (
     AnalyzeHopEnvelope,
     MediaProcessHopRequest,
@@ -77,6 +78,7 @@ async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="fact_checker_ke pipeline", version="0.0.0", lifespan=_lifespan)
+app.add_middleware(CallerGuardMiddleware)
 
 # Module-level singletons, selected by env (real vendor if credentials are
 # present, deterministic fakes otherwise) — same pattern as the existing

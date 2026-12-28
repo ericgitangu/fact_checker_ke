@@ -43,10 +43,11 @@ export class RedisDeviceQuotaGuard implements DeviceQuotaGuard {
   constructor(
     private readonly redis: RedisCounterLike,
     private readonly limit = DEFAULT_DAILY_SUBMISSION_LIMIT,
+    private readonly prefix = "device-quota",
   ) {}
 
   async checkAndConsume(deviceToken: string): Promise<boolean> {
-    const key = `device-quota:${utcDateKey(new Date())}:${deviceToken}`;
+    const key = `${this.prefix}:${utcDateKey(new Date())}:${deviceToken}`;
     const count = await this.redis.incr(key);
     if (count === 1) {
       // Only set the TTL on the first increment of the day for this
@@ -55,5 +56,26 @@ export class RedisDeviceQuotaGuard implements DeviceQuotaGuard {
       await this.redis.expire(key, 26 * 60 * 60); // 26h: covers a day plus clock-skew slack
     }
     return count <= this.limit;
+  }
+}
+
+/** All devices combined. Device tokens are free to mint, so this bounds spend. */
+export const GLOBAL_DAILY_SUBMISSION_LIMIT = 500;
+
+/**
+ * Per-device quota plus a global one. With `isIssued`, a token this API never
+ * minted is refused, so a made-up header cannot open a fresh quota.
+ */
+export class GuardedQuota implements DeviceQuotaGuard {
+  constructor(
+    private readonly perDevice: DeviceQuotaGuard,
+    private readonly global: DeviceQuotaGuard,
+    private readonly isIssued?: (token: string) => Promise<boolean>,
+  ) {}
+
+  async checkAndConsume(deviceToken: string): Promise<boolean> {
+    if (this.isIssued && !(await this.isIssued(deviceToken))) return false;
+    if (!(await this.perDevice.checkAndConsume(deviceToken))) return false;
+    return this.global.checkAndConsume("all");
   }
 }

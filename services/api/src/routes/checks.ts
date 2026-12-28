@@ -160,16 +160,16 @@ export async function checkRoutes(
       });
     }
 
+    const parsed = SourceSubmissionSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({ error: "validation_error", issues: parsed.error.issues });
+    }
+
     // Same per-device daily throttle as POST /v1/submissions (ADR-0020 §7),
     // consuming one unit of the shared device quota.
     const withinQuota = await cs.deviceQuotaGuard.checkAndConsume(token);
     if (!withinQuota) {
       return reply.status(429).send({ error: "device_quota_exceeded" });
-    }
-
-    const parsed = SourceSubmissionSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.status(400).send({ error: "validation_error", issues: parsed.error.issues });
     }
 
     const result = await submitClaimSource(
@@ -218,13 +218,14 @@ export async function checkRoutes(
         message: "The X-Device-Token header is required (see POST /v1/device).",
       });
     }
-    const withinQuota = await cs.deviceQuotaGuard.checkAndConsume(token);
-    if (!withinQuota) {
-      return reply.status(429).send({ error: "device_quota_exceeded" });
-    }
     const parsed = SourceSubmissionSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: "validation_error", issues: parsed.error.issues });
+    }
+
+    const withinQuota = await cs.deviceQuotaGuard.checkAndConsume(token);
+    if (!withinQuota) {
+      return reply.status(429).send({ error: "device_quota_exceeded" });
     }
     // Resolve the submission to its check; a fetch submission with no check yet
     // (or an unknown id) has no open thread to attach a source to.

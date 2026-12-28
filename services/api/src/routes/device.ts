@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { DeviceTokenRepository } from "../repositories/types.js";
 import type { RateLimiter } from "../rate-limit.js";
+import { clientIp } from "../lib/client-ip.js";
 
 const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 
@@ -11,18 +12,13 @@ const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
  */
 export async function deviceRoutes(
   app: FastifyInstance,
-  deps: { deviceTokens: DeviceTokenRepository; rateLimiter: RateLimiter },
+  deps: { deviceTokens: DeviceTokenRepository; rateLimiter: RateLimiter; bffProxySecret?: string | null },
 ): Promise<void> {
   app.post("/v1/device", async (request, reply) => {
     // COST-CONTROL (security audit G2, 2026-10-09): throttle token minting per
     // client IP so a script can't loop this to defeat the per-device submission
-    // quota (and the downstream LLM spend it gates). Mirrors waitlist's IP key
-    // resolution: trust the first x-forwarded-for hop (Vercel/Cloud Run proxy),
-    // else the socket address.
-    const forwardedFor = request.headers["x-forwarded-for"];
-    const clientIp =
-      (typeof forwardedFor === "string" ? forwardedFor.split(",")[0]?.trim() : undefined) ?? request.ip;
-    const allowed = await deps.rateLimiter.check(clientIp);
+    // quota (and the downstream LLM spend it gates).
+    const allowed = await deps.rateLimiter.check(clientIp(request, deps.bffProxySecret));
     if (!allowed) {
       return reply
         .status(429)

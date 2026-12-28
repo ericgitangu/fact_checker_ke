@@ -4,6 +4,8 @@ import { hashDeviceToken } from "../lib/device-token.js";
 import type { EntitlementService } from "../lib/entitlement.js";
 import type { EntitlementRepository } from "../repositories/types.js";
 import type { BillingRegistry } from "../lib/billing/registry.js";
+import type { RateLimiter } from "../rate-limit.js";
+import { clientIp } from "../lib/client-ip.js";
 
 export interface EntitlementRouteDeps {
   entitlements: EntitlementRepository;
@@ -11,6 +13,8 @@ export interface EntitlementRouteDeps {
   billing: BillingRegistry;
   /** apps/web origin, used to build the PSP checkout callback URL. */
   webBaseUrl?: string | null;
+  checkoutRateLimiter?: RateLimiter;
+  bffProxySecret?: string | null;
 }
 
 /**
@@ -77,6 +81,10 @@ export async function entitlementRoutes(app: FastifyInstance, deps: EntitlementR
       return reply
         .status(404)
         .send({ error: "unknown_provider", message: `No checkout provider '${parsed.data.provider}'.` });
+    }
+
+    if (deps.checkoutRateLimiter && !(await deps.checkoutRateLimiter.check(clientIp(request, deps.bffProxySecret)))) {
+      return reply.status(429).send({ error: "rate_limited", message: "Too many checkout attempts. Try again later." });
     }
 
     const callbackUrl = deps.webBaseUrl ? `${deps.webBaseUrl.replace(/\/$/, "")}/premium/thanks` : undefined;

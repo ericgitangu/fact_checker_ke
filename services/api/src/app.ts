@@ -37,7 +37,13 @@ import type {
   TrendingRepository,
   WaitlistRepository,
 } from "./repositories/types.js";
-import { createDeviceMintRateLimiter, createWaitlistRateLimiter, type RateLimiter } from "./rate-limit.js";
+import {
+  createCheckoutRateLimiter,
+  createDeviceMintRateLimiter,
+  createWaitlistGlobalRateLimiter,
+  createWaitlistRateLimiter,
+  type RateLimiter,
+} from "./rate-limit.js";
 import { resolveConfig, type ResolvedConfig } from "./config.js";
 import { FakePublisher, QStashPublisher, type Publisher } from "./lib/publisher.js";
 import { createPubSub, type PubSub } from "./lib/pubsub.js";
@@ -52,6 +58,8 @@ import {
   type ConcurrencyGuard,
 } from "./lib/concurrency-guard.js";
 import {
+  GLOBAL_DAILY_SUBMISSION_LIMIT,
+  GuardedQuota,
   InMemoryDeviceQuotaGuard,
   RedisDeviceQuotaGuard,
   type DeviceQuotaGuard,
@@ -219,7 +227,12 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   const deviceMintRateLimiter = options.deviceMintRateLimiter ?? createDeviceMintRateLimiter(config, warn);
 
   const publisher: Publisher =
-    options.publisher ?? (config.qstashToken ? new QStashPublisher(config.qstashToken) : new FakePublisher());
+    options.publisher ?? (config.qstashToken
+      ? new QStashPublisher(config.qstashToken, {
+          baseUrl: config.pipelineBaseUrl ?? "http://localhost:8000",
+          secret: config.pipelineCallbackSecret ?? null,
+        })
+      : new FakePublisher());
 
   const pubsub: PubSub = options.pubsub ?? (await createPubSub(config.redisTcpUrl, warn));
   app.addHook("onClose", async () => {
@@ -247,7 +260,15 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     options.ipConcurrencyGuard ?? (upstashRest ? new RedisConcurrencyGuard(upstashRest, 50) : new InMemoryConcurrencyGuard(50));
 
   const deviceQuotaGuard: DeviceQuotaGuard =
-    options.deviceQuotaGuard ?? (upstashRest ? new RedisDeviceQuotaGuard(upstashRest) : new InMemoryDeviceQuotaGuard());
+    options.deviceQuotaGuard ??
+    new GuardedQuota(
+      upstashRest ? new RedisDeviceQuotaGuard(upstashRest) : new InMemoryDeviceQuotaGuard(),
+      upstashRest
+        ? new RedisDeviceQuotaGuard(upstashRest, GLOBAL_DAILY_SUBMISSION_LIMIT, "global-quota")
+        : new InMemoryDeviceQuotaGuard(GLOBAL_DAILY_SUBMISSION_LIMIT),
+      // Production only: local and test runs use ad-hoc tokens.
+      config.isProduction ? async (token) => (await deviceTokens!.touch(token)).ok : undefined,
+    );
 
   // ADR-0032/0017 "C1 gap" closer: the outbox relay now publishes every
   // outbox row (submission.received included) to THIS service's own
@@ -307,9 +328,18 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   );
   await app.register((instance) => feedRoutes(instance, { checks: checks! }));
   await app.register((instance) => trendingRoutes(instance, { trending: trending! }));
-  await app.register((instance) => waitlistRoutes(instance, { waitlist: waitlist!, rateLimiter }));
+  await app.register((instance) => waitlistRoutes(instance, {
+    waitlist: waitlist!,
+    rateLimiter,
+    globalRateLimiter: createWaitlistGlobalRateLimiter(config, warn),
+    bffProxySecret: config.bffProxySecret,
+  }));
   await app.register((instance) =>
-    deviceRoutes(instance, { deviceTokens: deviceTokens!, rateLimiter: deviceMintRateLimiter }),
+    deviceRoutes(instance, {
+      deviceTokens: deviceTokens!,
+      rateLimiter: deviceMintRateLimiter,
+      bffProxySecret: config.bffProxySecret,
+    }),
   );
 
   // ADR-0012 §3: entitlement read + billing (checkout/webhook). Registered
@@ -330,6 +360,8 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       entitlementService,
       billing,
       webBaseUrl: config.webBaseUrl ?? null,
+      checkoutRateLimiter: createCheckoutRateLimiter(config, warn),
+      bffProxySecret: config.bffProxySecret,
     }),
   );
   await app.register((instance) =>
@@ -339,6 +371,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       pubsub,
       analyzeHopUrl: orchestrationHopUrl,
       pipelineBaseUrl,
+      pipelineSecret: config.pipelineCallbackSecret ?? null,
       verifier: signatureVerifier,
       isProduction: config.isProduction,
       // ADR-0012 §3 (monetization v2): same entitlement repo the read/
