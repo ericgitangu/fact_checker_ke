@@ -3,7 +3,7 @@
 # Base images: Docker Hardened Images (dhi.io), pinned by digest. Chosen over
 # gcr.io/distroless/python3-debian12 because distroless python3-debian12
 # ships Python 3.11 (verified: `python3 --version` -> 3.11.x), but
-# pyproject.toml pins `requires-python = ">=3.12"`; dhi.io/python:3.12-debian12
+# pyproject.toml pins `requires-python = ">=3.12"`; dhi.io/python:3.12-debian13
 # ships the exact Python 3.12.14 needed (verified live). The non-dev runtime
 # variant has no shell/pip (verified: `sh` -> exec error), default non-root
 # uid 65532 ("nonroot" convention). The `-dev` variant has a shell + pip for
@@ -46,7 +46,7 @@
 # c2pa build without the full cryptography extras if upstream offers one,
 # or (b) moving the C2PA read to pass #2 above (a separate smaller image).
 
-FROM dhi.io/python:3.12-debian12-dev@sha256:86d4db28585ae3de3bc0e4c21e42d3a1404ef20b4b858decd48134836ace7cf3 AS build
+FROM dhi.io/python:3.12-debian13-dev@sha256:5746fa9789e3cbaf49c232430646099d4121a4d8343db33a1d03ddbc6b3241cf AS build
 WORKDIR /app
 RUN pip install --no-cache-dir uv==0.12.22
 COPY pyproject.toml uv.lock ./
@@ -57,9 +57,9 @@ RUN uv sync --frozen --no-dev --compile-bytecode
 
 # Runtime: dhi.io/python non-dev — no shell, no pip, default non-root
 # user (uid 65532). Native wheels in the venv were resolved by uv for this
-# same base image's libc/arch, so they match at runtime (same Debian 12 /
+# same base image's libc/arch, so they match at runtime (same Debian 13 /
 # glibc base in build and runtime stages, only the dev tooling differs).
-FROM dhi.io/python:3.12-debian12@sha256:480ff00b5db2c6452e03504129e606fa9937bf6ed80458f8b58253e5ceb16525 AS runtime
+FROM dhi.io/python:3.12-debian13@sha256:fd93891d96c99db39486ecabe5e933d8d7c38e55d8264f4970eb033d3112ed11 AS runtime
 WORKDIR /app
 COPY --from=build --chown=65532:65532 /app/.venv /app/.venv
 COPY --from=build --chown=65532:65532 /app/app ./app
