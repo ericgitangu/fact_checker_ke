@@ -291,7 +291,8 @@ export function resolveConfig(env: NodeJS.ProcessEnv = process.env): ResolvedCon
         : 2,
     webBaseUrl: env.WEB_BASE_URL ?? null,
     revalidateSecret: env.REVALIDATE_SECRET ?? null,
-    pipelineCallbackSecret: env.PIPELINE_CALLBACK_SECRET ?? null,
+    // Trimmed: a header value cannot carry a stored trailing newline.
+    pipelineCallbackSecret: env.PIPELINE_CALLBACK_SECRET?.trim() || null,
     bffProxySecret: env.BFF_PROXY_SECRET ?? null,
     paystackSecretKey: env.PAYSTACK_SECRET_KEY ?? null,
     mpesa: {

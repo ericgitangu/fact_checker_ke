@@ -533,7 +533,7 @@ def _post_media_misinfo_callback(media_id: str, *, status: str, note: str | None
     import httpx
 
     api_base_url = os.environ.get("API_BASE_URL")
-    secret = os.environ.get("PIPELINE_CALLBACK_SECRET")
+    secret = os.environ.get("PIPELINE_CALLBACK_SECRET", "").strip()
     if not api_base_url or not secret:
         logger.info(
             "API_BASE_URL/PIPELINE_CALLBACK_SECRET unset — skipping the ADR-0035 misinfo write-back for "
