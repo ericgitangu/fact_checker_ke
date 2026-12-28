@@ -32,7 +32,9 @@ class CallerGuardMiddleware:
 
         headers = dict(scope["headers"])
         if os.environ.get("PIPELINE_ALLOW_UNAUTHENTICATED", "").lower() != "true":
-            expected = os.environ.get("PIPELINE_CALLBACK_SECRET", "")
+            # Trimmed: HTTP strips surrounding whitespace from header values, so a stored
+            # trailing newline would otherwise reject every caller.
+            expected = os.environ.get("PIPELINE_CALLBACK_SECRET", "").strip()
             if not expected:
                 await JSONResponse({"detail": "caller_auth_not_configured"}, 503)(scope, receive, send)
                 return
