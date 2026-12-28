@@ -133,6 +133,7 @@ export type OrchestrationOutcome =
 export interface RunSubmissionOrchestrationArgs {
   db: Database;
   pipelineBaseUrl: string;
+  pipelineSecret?: string | null;
   event: SubmissionReceivedEvent;
   /** Injectable for tests; defaults to the global `fetch`. */
   fetchImpl?: typeof fetch;
@@ -146,10 +147,18 @@ export interface RunSubmissionOrchestrationArgs {
   featurePreliminaryThreads?: boolean;
 }
 
-export async function postJson<T>(fetchImpl: typeof fetch, url: string, body: unknown): Promise<T> {
+export async function postJson<T>(
+  fetchImpl: typeof fetch,
+  url: string,
+  body: unknown,
+  pipelineSecret?: string | null,
+): Promise<T> {
   const res = await fetchImpl(url, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      ...(pipelineSecret ? { "x-internal-secret": pipelineSecret } : {}),
+    },
     body: JSON.stringify(body),
   });
   if (!res.ok) {
@@ -226,7 +235,7 @@ export async function runSubmissionOrchestration(
       timestamp_sec: event.payload.timestamp_sec,
       ingest_source: ingestSource,
     },
-  });
+  }, args.pipelineSecret);
 
   if (analyze.needs_quote) {
     // ADR-0038: a URL submission with no quote is NOT an error — the pipeline
@@ -298,7 +307,7 @@ export async function runSubmissionOrchestration(
     claim_text: claimText,
     language: detectedLanguage,
     named_person_involved: namedPersonInvolved,
-  });
+  }, args.pipelineSecret);
 
   // Feed-quality (reused-check path, 1b): the pipeline's embedding dedup
   // matched a prior check and short-circuited — `reused_existing_check: true`

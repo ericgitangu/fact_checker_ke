@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { DeviceTokenResponseSchema } from "@fact-checker-ke/core";
+import { bffClientHeaders } from "../../../lib/bff-headers";
 
 /**
  * BFF proxy for ADR-0020 §1's anonymous device token: `POST /v1/device`.
@@ -10,11 +11,14 @@ import { DeviceTokenResponseSchema } from "@fact-checker-ke/core";
  * device-token helper (lib/device-token.ts) treats that as "no token",
  * not a hard failure.
  */
-export async function POST(): Promise<NextResponse> {
+export async function POST(request: Request): Promise<NextResponse> {
   const apiBaseUrl = process.env.API_BASE_URL ?? "http://localhost:8080";
 
   try {
-    const res = await fetch(`${apiBaseUrl}/v1/device`, { method: "POST" });
+    const res = await fetch(`${apiBaseUrl}/v1/device`, {
+      method: "POST",
+      headers: bffClientHeaders(request),
+    });
     if (!res.ok) {
       return NextResponse.json({ error: "upstream_error", status: res.status }, { status: 502 });
     }

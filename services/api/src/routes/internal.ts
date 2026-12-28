@@ -62,6 +62,8 @@ export interface InternalRoutesDeps {
    * route) keep compiling unchanged.
    */
   pipelineBaseUrl?: string;
+  /** Sent to the pipeline as `x-internal-secret`. */
+  pipelineSecret?: string | null;
   verifier: SignatureVerifier;
   isProduction: boolean;
   /**
@@ -222,6 +224,7 @@ export async function internalRoutes(app: FastifyInstance, deps: InternalRoutesD
     const outcome = await runReverifyOrchestration({
       db: deps.db,
       pipelineBaseUrl: deps.pipelineBaseUrl ?? "http://localhost:8000",
+      pipelineSecret: deps.pipelineSecret,
       payload: parsed.data,
       // Mirror the submission orchestrator: only trust/persist the verify-hop
       // lifecycle fields (and arm the editor_review suppression) when the flag
@@ -341,6 +344,7 @@ export async function internalRoutes(app: FastifyInstance, deps: InternalRoutesD
       const outcome = await runSubmissionOrchestration({
         db: deps.db,
         pipelineBaseUrl: deps.pipelineBaseUrl ?? "http://localhost:8000",
+        pipelineSecret: deps.pipelineSecret,
         event,
         // ADR-0038 contract A: only persist the verify-hop lifecycle fields
         // when the flag is on (otherwise ship dark).

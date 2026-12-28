@@ -42,7 +42,18 @@ class UpstashRateLimiter implements RateLimiter {
   }
 }
 
-type UpstashConfig = { upstashRedisRestUrl: string | null; upstashRedisRestToken: string | null };
+/** Used in production when Upstash is unset: these routes spend money, so refuse. */
+class DenyAllRateLimiter implements RateLimiter {
+  async check(): Promise<boolean> {
+    return false;
+  }
+}
+
+type UpstashConfig = {
+  upstashRedisRestUrl: string | null;
+  upstashRedisRestToken: string | null;
+  isProduction?: boolean;
+};
 
 /**
  * Generic sliding-window limiter factory. Each caller passes its own
@@ -63,6 +74,10 @@ function createRateLimiter(
       opts.windowSeconds,
       opts.prefix,
     );
+  }
+  if (config.isProduction) {
+    warn(`Upstash env unset in production — ${opts.scope} requests are REFUSED.`);
+    return new DenyAllRateLimiter();
   }
   return new NoopRateLimiter((_msg) => warn(`Upstash env unset — ${opts.scope} rate limiting is DISABLED (no-op).`));
 }
@@ -92,4 +107,31 @@ export function createDeviceMintRateLimiter(config: UpstashConfig, warn: (msg: s
     prefix: "fact-checker-ke:ratelimit:device-mint",
     scope: "device-mint",
   });
+}
+
+/** All callers combined — caps waitlist email spend under IP rotation. */
+export function createWaitlistGlobalRateLimiter(config: UpstashConfig, warn: (msg: string) => void): RateLimiter {
+  return createRateLimiter(config, warn, {
+    limit: 100,
+    windowSeconds: 86_400,
+    prefix: "fact-checker-ke:ratelimit:waitlist-global",
+    scope: "waitlist (global)",
+  });
+}
+
+/** Checkout can push an M-Pesa prompt to any phone number: per-IP and global. */
+export function createCheckoutRateLimiter(config: UpstashConfig, warn: (msg: string) => void): RateLimiter {
+  const perIp = createRateLimiter(config, warn, {
+    limit: 5,
+    windowSeconds: 600,
+    prefix: "fact-checker-ke:ratelimit:checkout",
+    scope: "checkout",
+  });
+  const global = createRateLimiter(config, warn, {
+    limit: 60,
+    windowSeconds: 3600,
+    prefix: "fact-checker-ke:ratelimit:checkout-global",
+    scope: "checkout (global)",
+  });
+  return { check: async (key) => (await perIp.check(key)) && (await global.check("all")) };
 }

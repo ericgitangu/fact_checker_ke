@@ -33,11 +33,6 @@ export async function submissionRoutes(
       });
     }
 
-    const withinQuota = await deps.deviceQuotaGuard.checkAndConsume(deviceToken);
-    if (!withinQuota) {
-      return reply.status(429).send({ error: "device_quota_exceeded" });
-    }
-
     // ADR-0017 §2: Idempotency-Key is REQUIRED on POST /v1/submissions.
     const rawKey = request.headers["idempotency-key"];
     const keyParse = IdempotencyKeySchema.safeParse(Array.isArray(rawKey) ? rawKey[0] : rawKey);
@@ -54,6 +49,12 @@ export async function submissionRoutes(
         error: "validation_error",
         issues: parseResult.error.issues,
       });
+    }
+
+    // Consumed only for well-formed requests: rejected ones cost nothing.
+    const withinQuota = await deps.deviceQuotaGuard.checkAndConsume(deviceToken);
+    if (!withinQuota) {
+      return reply.status(429).send({ error: "device_quota_exceeded" });
     }
 
     const input = parseResult.data;

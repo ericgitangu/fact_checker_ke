@@ -23,10 +23,22 @@ export interface Publisher {
   }): Promise<{ messageId: string }>;
 }
 
+/** Asks QStash to forward the pipeline secret, only on pipeline URLs. */
+export function pipelineForwardHeaders(
+  url: string,
+  pipeline?: { baseUrl: string; secret: string | null },
+): Record<string, string> {
+  if (!pipeline?.secret || !url.startsWith(`${pipeline.baseUrl.replace(/\/+$/, "")}/`)) return {};
+  return { "Upstash-Forward-X-Internal-Secret": pipeline.secret };
+}
+
 export class QStashPublisher implements Publisher {
   private readonly client: QStashClient;
 
-  constructor(token: string) {
+  constructor(
+    token: string,
+    private readonly pipeline?: { baseUrl: string; secret: string | null },
+  ) {
     this.client = new QStashClient({ token });
   }
 
@@ -34,7 +46,10 @@ export class QStashPublisher implements Publisher {
     const result = await this.client.publishJSON({
       url: input.url,
       body: input.body,
-      headers: { "Upstash-Deduplication-Id": input.deduplicationId },
+      headers: {
+        "Upstash-Deduplication-Id": input.deduplicationId,
+        ...pipelineForwardHeaders(input.url, this.pipeline),
+      },
     });
     return { messageId: result.messageId };
   }

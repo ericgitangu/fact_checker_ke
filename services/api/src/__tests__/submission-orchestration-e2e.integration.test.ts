@@ -100,7 +100,8 @@ describe.skipIf(!connectionString)(
         ["run", "uvicorn", "app.main:app", "--port", String(PIPELINE_PORT), "--host", "127.0.0.1"],
         {
           cwd: new URL("../../../pipeline", import.meta.url).pathname,
-          env: { ...process.env, ANTHROPIC_API_KEY: "" },
+          // Hop behaviour is under test here, not caller auth (see pipeline test_caller_guard.py).
+          env: { ...process.env, ANTHROPIC_API_KEY: "", PIPELINE_ALLOW_UNAUTHENTICATED: "true" },
           stdio: "pipe",
         },
       );

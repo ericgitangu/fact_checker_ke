@@ -6,7 +6,8 @@
  * Env-gated fail policy (the whole point of the kit — a missing key must never
  * break dev/test, but a configured-but-erroring verifier must fail CLOSED):
  *   - RECAPTCHA_SECRET_KEY unset  -> { ok: true,  reason: "recaptcha_disabled" }
- *        A deliberate dev/test NO-OP. Logged loudly once per process, never
+ *        On a Vercel production deploy this is instead { ok: false } unless
+ *        RECAPTCHA_OPTIONAL=true. Otherwise a deliberate dev/test NO-OP. Logged loudly once per process, never
  *        throws. This is the default until the reCAPTCHA keys exist.
  *   - Google call fails / times out -> { ok: false, reason: "verify_failed" }
  *        Fail-closed: the key IS set (protection is expected), so an
@@ -109,6 +110,12 @@ export async function verifyRecaptcha(
   opts: VerifyRecaptchaOptions = {},
 ): Promise<VerifyRecaptchaResult> {
   const secret = process.env.RECAPTCHA_SECRET_KEY;
+
+  // Production fails closed: these forms spend email/LLM budget. Set
+  // RECAPTCHA_OPTIONAL=true to run production without bot protection.
+  if (!secret && process.env.VERCEL_ENV === "production" && process.env.RECAPTCHA_OPTIONAL !== "true") {
+    return { ok: false, score: null, action: null, reason: "recaptcha_not_configured" };
+  }
 
   // Dev/test no-op: no key configured -> allow through, warn once.
   if (!secret) {

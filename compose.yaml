@@ -57,6 +57,8 @@ services:
     profiles: ["app"]
     environment:
       PORT: "8000"
+      # Local stack only: the deployed pipeline requires PIPELINE_CALLBACK_SECRET.
+      PIPELINE_ALLOW_UNAUTHENTICATED: "true"
     ports:
       - "8000:8000"
     healthcheck:

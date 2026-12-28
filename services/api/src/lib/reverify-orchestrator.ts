@@ -41,6 +41,7 @@ import type { ReverifyPayload } from "./claim-source.js";
 export interface RunReverifyOrchestrationArgs {
   db: Database;
   pipelineBaseUrl: string;
+  pipelineSecret?: string | null;
   payload: ReverifyPayload;
   /** Injectable for tests; defaults to the global `fetch`. */
   fetchImpl?: typeof fetch;
@@ -152,7 +153,7 @@ export async function runReverifyOrchestration(
     language: payload.language && payload.language !== "unknown" ? payload.language : "en",
     injected_docs: payload.injected_docs,
     named_person_involved: namedPersonInvolved,
-  });
+  }, args.pipelineSecret);
 
   // (c) A rejected / rating-less / summary-less re-verify is a no-op: a
   // re-verification that found nothing stronger must not tear down the existing
