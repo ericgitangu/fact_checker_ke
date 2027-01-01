@@ -67,7 +67,10 @@ module "secret_gemini_api_key" {
  * above: values are added out-of-band by the owner via
  *   printf '%s' "$THE_KEY" | gcloud secrets versions add <secret-id> \
  *     --data-file=- --project=master-crossing-435409-r1
- * once this plan has been applied. Each client below already
+ * once this plan has been applied. To REPLACE a value, use
+ * scripts/gcp/rotate-secret.sh, which also destroys the superseded version.
+ *
+ * Each client below already
  * activates on its own env var alone (fakes/stubs fallback when unset,
  * see services/pipeline/app/clients/*_factory.py); the only thing
  * missing before this change was the container + Cloud Run wiring.

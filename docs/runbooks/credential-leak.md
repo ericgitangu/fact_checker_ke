@@ -55,6 +55,17 @@ gcloud run services update <service-name> \
   --set-secrets=<ENV_VAR>=<secret-name>:latest
 ```
 
+**Rotating an existing key** (do this instead of a bare `versions add`, so the
+old version stops being billed): the script adds the version, starts a new
+revision, runs your check, and only then destroys the superseded versions.
+Destroying cannot be undone, so make `--verify` exercise the new value.
+
+```bash
+printf '%s' "$NEW_SECRET_VALUE" | scripts/gcp/rotate-secret.sh <secret-name> \
+  --project fact-checker-ke --roll <service-name>:africa-south1 \
+  --verify '<command that fails if the new value does not work>'
+```
+
 Confirm the new secret is live (a smoke-test request, or a log line
 confirming successful reconnection) **before** revoking the old
 credential at the vendor (step 1's ordering matters more for
