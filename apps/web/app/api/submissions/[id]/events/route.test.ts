@@ -21,6 +21,19 @@ describe("SSE proxy", () => {
     );
   });
 
+  it("passes the viewer's IP on, so the API's stream cap is per viewer", async () => {
+    vi.stubEnv("BFF_PROXY_SECRET", "proxy-secret");
+    const upstream = vi.fn<typeof fetch>(async () => new Response("data: {}\n\n"));
+    vi.stubGlobal("fetch", upstream);
+    await GET(new Request("http://web.test/api/submissions/sub-1/events", { headers: { "x-real-ip": "203.0.113.7" } }), {
+      params: Promise.resolve({ id: "sub-1" }),
+    });
+    expect(upstream.mock.calls[0]![1]?.headers).toMatchObject({
+      "x-bff-proxy-secret": "proxy-secret",
+      "x-bff-client-ip": "203.0.113.7",
+    });
+  });
+
   it("adds no query when the client sent no token", async () => {
     expect(await upstreamUrlFor("http://web.test/api/submissions/sub-1/events")).toBe(
       "http://api.test/v1/submissions/sub-1/events",

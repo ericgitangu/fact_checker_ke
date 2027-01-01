@@ -21,7 +21,10 @@ describe("sw-caching-policy route predicates (the real app/sw.ts routing logic)"
   it("isDynamicRoute matches check pages, submission pages, and the submissions API", () => {
     expect(isDynamicRoute({ url: url("/checks/abc-123") })).toBe(true);
     expect(isDynamicRoute({ url: url("/submissions/abc-123") })).toBe(true);
-    expect(isDynamicRoute({ url: url("/api/submissions/abc-123/events") })).toBe(true);
+    expect(isDynamicRoute({ url: url("/api/submissions/abc-123") })).toBe(true);
+    // The event stream must reach the network untouched: caching it would store
+    // the token-bearing URL and replay old statuses.
+    expect(isDynamicRoute({ url: url("/api/submissions/abc-123/events?token=t") })).toBe(false);
     expect(isDynamicRoute({ url: url("/maandamano") })).toBe(false);
     expect(isDynamicRoute({ url: url("/editor") })).toBe(false);
   });

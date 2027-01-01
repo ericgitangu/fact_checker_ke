@@ -1,3 +1,5 @@
+import { bffClientHeaders } from "../../../../../lib/bff-headers";
+
 /**
  * SSE passthrough proxy for `GET /v1/submissions/:id/events` (ADR-0018).
  *
@@ -37,6 +39,8 @@ export async function GET(
     upstream = await fetch(`${apiBaseUrl}/v1/submissions/${encodeURIComponent(id)}/events${query}`, {
       headers: {
         accept: "text/event-stream",
+        // So the API caps concurrent streams per viewer, not per Vercel egress IP.
+        ...bffClientHeaders(request),
         ...(lastEventId ? { "last-event-id": lastEventId } : {}),
       },
     });
