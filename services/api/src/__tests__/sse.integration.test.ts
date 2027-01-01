@@ -100,9 +100,9 @@ describe.skipIf(!connectionString)("GET /v1/submissions/:id/events (ADR-0018 SSE
     const token = await signCapabilityToken(CAPABILITY_SECRET, submission!.id, 90);
     const startedAt = Date.now();
     const response = app.inject({ method: "GET", url: `/v1/submissions/${submission!.id}/events?token=${token}` });
-    setTimeout(() => {
-      void db.update(schema.submissions).set({ status: "ready" }).where(eq(schema.submissions.id, submission!.id));
-    }, 200);
+    // Drizzle runs a query only once it is awaited.
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await db.update(schema.submissions).set({ status: "ready" }).where(eq(schema.submissions.id, submission!.id));
     const res = await response;
 
     expect(res.body.match(/"status":"received"/g)).toHaveLength(1);
