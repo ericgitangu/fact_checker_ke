@@ -1,5 +1,5 @@
 /**
- * Test-only stub for `next-auth` (aliased in vitest.config.ts).
+ * Test-only stub for `next-auth` (aliased in vitest.config.mts).
  *
  * WHY: `next-auth@beta` internally does a bare `import … from "next/server"`
  * that vitest's native ESM resolver can't resolve (it lands on the directory,

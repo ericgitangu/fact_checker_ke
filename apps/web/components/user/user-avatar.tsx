@@ -107,7 +107,7 @@ const FOREGROUND = "#fafaf7"; // == --paper; >= 6.3:1 on every ground above
 function hashString(value: string): number {
   let hash = 5381;
   for (let i = 0; i < value.length; i += 1) {
-    // eslint-disable-next-line no-bitwise -- classic djb2; `>>> 0` keeps it
+    // classic djb2; `>>> 0` keeps it
     // an unsigned 32-bit int so the later `% PALETTE.length` is stable.
     hash = ((hash << 5) + hash + value.charCodeAt(i)) >>> 0;
   }
@@ -184,6 +184,7 @@ export function UserAvatar({
   if (hasImage) {
     // See trade-off (1): plain <img>, intentionally not next/image.
     return (
+      // eslint-disable-next-line @next/next/no-img-element -- remote OAuth avatar, see trade-off (1)
       <img
         src={image as string}
         alt={accessibleName}
