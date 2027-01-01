@@ -24,4 +24,12 @@ describe("resolveConfig", () => {
     const withoutEnv = resolveConfig({ NODE_ENV: "test" } as NodeJS.ProcessEnv);
     expect(withoutEnv.corsOrigins).toEqual(["http://localhost:5173", "http://localhost:3000"]);
   });
+
+  it("trims the pipeline secret, and treats a blank one as unset", () => {
+    const secretFrom = (value: string) =>
+      resolveConfig({ NODE_ENV: "test", PIPELINE_CALLBACK_SECRET: value } as NodeJS.ProcessEnv)
+        .pipelineCallbackSecret;
+    expect(secretFrom("test-secret\n")).toBe("test-secret");
+    expect(secretFrom(" \n")).toBeNull();
+  });
 });
