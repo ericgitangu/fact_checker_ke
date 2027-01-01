@@ -199,3 +199,22 @@ describe("subscribeToSubmissionEvents", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 });
+
+describe("subscribeToSubmissionEvents capability token", () => {
+  const open = (token?: string): string => {
+    subscribeToSubmissionEvents(
+      "sub-1",
+      { onStatus: () => {} },
+      { EventSourceCtor: MockEventSource as unknown as typeof EventSource, token },
+    );
+    return MockEventSource.instances[0]!.url;
+  };
+
+  it("sends the token as an encoded query param", () => {
+    expect(open("a.b+c/d=")).toBe("/api/submissions/sub-1/events?token=a.b%2Bc%2Fd%3D");
+  });
+
+  it("opens the bare URL when there is no token", () => {
+    expect(open()).toBe("/api/submissions/sub-1/events");
+  });
+});

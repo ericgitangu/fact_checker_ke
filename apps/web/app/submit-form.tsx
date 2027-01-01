@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { getDeviceToken } from "../lib/device-token";
+import { storeEventsToken } from "../lib/events-token";
 import { detectSource, isShortenerUrl } from "../lib/claim-source-detection";
 import { detectLanguages } from "../lib/language-detect";
 import { useRecaptcha } from "../components/recaptcha/use-recaptcha";
@@ -167,7 +168,8 @@ export function SubmitForm({ initialUrl = "" }: { initialUrl?: string } = {}): R
         setState({ status: "error", message });
         return;
       }
-      const body = (await res.json()) as { id: string };
+      const body = (await res.json()) as { id: string; eventsToken?: string };
+      storeEventsToken(body.id, body.eventsToken);
       setState({ status: "success", id: body.id });
       router.push(`/submissions/${body.id}`);
     } catch {

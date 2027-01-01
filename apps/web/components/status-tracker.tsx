@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { SubmissionStatus } from "@fact-checker-ke/core";
+import { readEventsToken } from "../lib/events-token";
 import { isTerminalStatus, subscribeToSubmissionEvents } from "../lib/submission-events";
 
 const ORDER: SubmissionStatus[] = ["received", "analyzing", "analyzed", "verifying", "ready"];
@@ -62,10 +63,11 @@ export function StatusTracker({
 
   useEffect(() => {
     if (isTerminalStatus(initialStatus)) return;
-    const handle = subscribeToSubmissionEvents(submissionId, {
-      onStatus: setStatus,
-      onModeChange: setMode,
-    });
+    const handle = subscribeToSubmissionEvents(
+      submissionId,
+      { onStatus: setStatus, onModeChange: setMode },
+      { token: readEventsToken(submissionId) },
+    );
     return () => handle.close();
   }, [submissionId, initialStatus]);
 

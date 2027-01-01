@@ -28,10 +28,13 @@ export async function GET(
   const { id } = await params;
   const apiBaseUrl = process.env.API_BASE_URL ?? "http://localhost:8080";
   const lastEventId = request.headers.get("last-event-id");
+  // The API authorizes the stream by capability token (`?token=`).
+  const token = new URL(request.url).searchParams.get("token");
+  const query = token ? `?token=${encodeURIComponent(token)}` : "";
 
   let upstream: Response;
   try {
-    upstream = await fetch(`${apiBaseUrl}/v1/submissions/${encodeURIComponent(id)}/events`, {
+    upstream = await fetch(`${apiBaseUrl}/v1/submissions/${encodeURIComponent(id)}/events${query}`, {
       headers: {
         accept: "text/event-stream",
         ...(lastEventId ? { "last-event-id": lastEventId } : {}),

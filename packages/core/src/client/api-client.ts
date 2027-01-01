@@ -25,7 +25,7 @@ export interface ApiClientOptions {
   fetchImpl?: typeof fetch;
 }
 
-const SubmissionAcceptedSchema = z.object({ id: z.string().uuid() });
+const SubmissionAcceptedSchema = z.object({ id: z.string().uuid(), eventsToken: z.string() });
 
 /**
  * Thin typed wrapper around services/api's public HTTP surface. Validates
@@ -41,7 +41,7 @@ export class ApiClient {
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
-  async submit(input: SubmissionInput): Promise<{ id: string }> {
+  async submit(input: SubmissionInput): Promise<{ id: string; eventsToken: string }> {
     const parsed = SubmissionInputSchema.parse(input);
     const res = await this.fetchImpl(`${this.baseUrl}/v1/submissions`, {
       method: "POST",

@@ -101,6 +101,16 @@ function warnDisabledOnce(): void {
   );
 }
 
+let notConfiguredErrorEmitted = false;
+function errorNotConfiguredOnce(): void {
+  if (notConfiguredErrorEmitted) return;
+  notConfiguredErrorEmitted = true;
+  console.error(
+    "[recaptcha] RECAPTCHA_SECRET_KEY is unset on a production deploy — every gated " +
+      "request is rejected (recaptcha_not_configured). Set the secret, or RECAPTCHA_OPTIONAL=true.",
+  );
+}
+
 /**
  * Verify a reCAPTCHA v3 token server-side. Never throws — all failure modes are
  * returned as values (owner rule: errors are values).
@@ -114,6 +124,7 @@ export async function verifyRecaptcha(
   // Production fails closed: these forms spend email/LLM budget. Set
   // RECAPTCHA_OPTIONAL=true to run production without bot protection.
   if (!secret && process.env.VERCEL_ENV === "production" && process.env.RECAPTCHA_OPTIONAL !== "true") {
+    errorNotConfiguredOnce();
     return { ok: false, score: null, action: null, reason: "recaptcha_not_configured" };
   }
 

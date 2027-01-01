@@ -39,12 +39,18 @@ export async function POST(request: Request): Promise<NextResponse> {
     minScore: 0.5,
   });
   if (!recaptcha.ok) {
-    return NextResponse.json({ error: "recaptcha_failed" }, { status: 400 });
+    const { reason, score, action } = recaptcha;
+    console.warn("[recaptcha] rejected", { reason, score, action });
+    return NextResponse.json({ error: "recaptcha_failed", reason }, { status: 400 });
   }
 
   const body: unknown = await request.json().catch(() => null);
   const parsed = SubmissionInputSchema.safeParse(body);
   if (!parsed.success) {
+    // Paths and codes only: never the submitted values.
+    console.warn("[submissions] validation_error", {
+      issues: parsed.error.issues.map(({ path, code }) => ({ path: path.join("."), code })),
+    });
     return NextResponse.json(
       { error: "validation_error", issues: parsed.error.issues },
       { status: 400 },
