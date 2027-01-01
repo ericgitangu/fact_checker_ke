@@ -23,6 +23,12 @@ export interface Publisher {
   }): Promise<{ messageId: string }>;
 }
 
+/**
+ * Retries per message (QStash's own default, set explicitly): the orchestrate
+ * route compares `Upstash-Retried` with it to recognise the last delivery.
+ */
+export const QSTASH_RETRIES = 3;
+
 /** Asks QStash to forward the pipeline secret, only on pipeline URLs. */
 export function pipelineForwardHeaders(
   url: string,
@@ -46,6 +52,7 @@ export class QStashPublisher implements Publisher {
     const result = await this.client.publishJSON({
       url: input.url,
       body: input.body,
+      retries: QSTASH_RETRIES,
       headers: {
         "Upstash-Deduplication-Id": input.deduplicationId,
         ...pipelineForwardHeaders(input.url, this.pipeline),

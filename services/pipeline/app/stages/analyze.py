@@ -135,7 +135,9 @@ async def run_analyze_hop(
     last_error: Exception | None = None
     for _attempt in range(2):  # ADR-0023 §1: retry once on schema violation, then fail
         try:
-            raw, usage = await llm.complete_with_usage(prompt, stage="analyze", max_tokens=1024)
+            # A submission can be 20,000 characters and comes back twice over
+            # (translation plus claims), so 1024 tokens cut long ones off.
+            raw, usage = await llm.complete_with_usage(prompt, stage="analyze", max_tokens=8192)
             language, translation_en, raw_claims = _parse_and_validate(raw)
             # Fail closed: only a literal JSON `false` clears the named-person
             # question; a missing, null or non-boolean answer counts as "yes".
