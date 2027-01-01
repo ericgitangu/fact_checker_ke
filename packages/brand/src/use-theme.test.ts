@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
+import { createElement } from "react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { useTheme } from "./use-theme";
 
 function mockMatchMedia(matches: boolean): void {
@@ -51,5 +54,32 @@ describe("useTheme", () => {
     mockMatchMedia(false);
     const { result } = renderHook(() => useTheme());
     expect(result.current[0]).toBe("dark");
+  });
+
+  it("hydrates without a mismatch when the browser's theme differs from the server's", async () => {
+    const Probe = (): React.JSX.Element => createElement("span", null, useTheme()[0]);
+    // The server has no theme to read, so it renders the light default.
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(createElement(Probe));
+    document.body.append(container);
+
+    // The browser prefers dark, and the pre-paint script has already said so.
+    mockMatchMedia(true);
+    document.documentElement.setAttribute("data-theme", "dark");
+    const applied: Array<string | null> = [];
+    const setAttribute = document.documentElement.setAttribute.bind(document.documentElement);
+    vi.spyOn(document.documentElement, "setAttribute").mockImplementation((name, value) => {
+      applied.push(value);
+      setAttribute(name, value);
+    });
+    const onRecoverableError = vi.fn();
+
+    const root = await act(async () => hydrateRoot(container, createElement(Probe), { onRecoverableError }));
+
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(container.textContent).toBe("dark");
+    expect(applied).not.toContain("light");
+    act(() => root.unmount());
+    container.remove();
   });
 });

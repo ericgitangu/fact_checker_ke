@@ -34,10 +34,17 @@ function applyTheme(theme: Theme): void {
  * visitor follows a system theme change in real time.
  */
 export function useTheme(): [Theme, () => void] {
-  const [theme, setTheme] = useState<Theme>(() => readStoredTheme() ?? systemTheme());
+  // `null` until mounted. The server cannot know the theme, so the first client
+  // render has to match its "light" markup or React rejects the hydration.
+  const [theme, setTheme] = useState<Theme | null>(null);
 
   useEffect(() => {
-    applyTheme(theme);
+    setTheme(readStoredTheme() ?? systemTheme());
+  }, []);
+
+  useEffect(() => {
+    // Writing the placeholder here would override the pre-paint script.
+    if (theme) applyTheme(theme);
   }, [theme]);
 
   useEffect(() => {
@@ -53,7 +60,7 @@ export function useTheme(): [Theme, () => void] {
 
   const toggle = useCallback(() => {
     setTheme((current) => {
-      const next: Theme = current === "dark" ? "light" : "dark";
+      const next: Theme = (current ?? readStoredTheme() ?? systemTheme()) === "dark" ? "light" : "dark";
       try {
         window.localStorage.setItem(STORAGE_KEY, next);
       } catch {
@@ -63,5 +70,5 @@ export function useTheme(): [Theme, () => void] {
     });
   }, []);
 
-  return [theme, toggle];
+  return [theme ?? "light", toggle];
 }
