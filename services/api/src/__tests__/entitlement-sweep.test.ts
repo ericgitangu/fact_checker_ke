@@ -38,9 +38,9 @@ describe("runEntitlementSweep (ADR-0012 monetization v2)", () => {
   it("prunes pending-checkout mappings older than the cutoff, keeping fresh ones", async () => {
     const repo = new InMemoryEntitlementRepository();
     await repo.putPendingSubject({ provider: "mpesa", reference: "ws_old", deviceTokenHash: "dh" });
-    // Force the stored row's createdAt into the deep past by re-inserting via a
-    // sweep cutoff far in the FUTURE (anything older than cutoff is pruned).
-    const farFuture = new Date("2027-01-01T00:00:00.000Z");
+    // The row is stamped with the real clock, so sweep from two days ahead of it
+    // (the prune cutoff is one day). A fixed date here expires and fails CI.
+    const farFuture = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
     const res = await runEntitlementSweep(repo, farFuture);
     expect(res.pendingPruned).toBe(1);
     expect(await repo.getPendingSubject({ provider: "mpesa", reference: "ws_old" })).toBeNull();
