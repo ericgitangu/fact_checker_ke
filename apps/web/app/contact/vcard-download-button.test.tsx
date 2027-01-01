@@ -22,6 +22,11 @@ describe("VCardDownloadButton", () => {
     const createObjectURL = vi.fn<(blob: Blob) => string>(() => "blob:mock-url");
     const revokeObjectURL = vi.fn();
     vi.stubGlobal("URL", { ...globalThis.URL, createObjectURL, revokeObjectURL });
+    // jsdom cannot navigate, so capture the anchor click instead of performing it.
+    const clicked: Array<[string, string]> = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push([this.getAttribute("href") ?? "", this.download]);
+    });
 
     const { getByRole } = render(
       <VCardDownloadButton label="Download vCard (.vcf)" downloadedLabel="Saved" />,
@@ -32,6 +37,7 @@ describe("VCardDownloadButton", () => {
     expect(createObjectURL).toHaveBeenCalledTimes(1);
     const [blobArg] = createObjectURL.mock.calls[0];
     expect(blobArg.type).toContain("text/vcard");
+    expect(clicked).toEqual([["blob:mock-url", "eric-gitangu-fact-checker-ke.vcf"]]);
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:mock-url");
     expect(getByRole("button", { name: "Saved" })).toBeTruthy();
   });

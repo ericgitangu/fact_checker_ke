@@ -18,3 +18,18 @@ describe("verifyRecaptcha without a secret", () => {
     expect((await verifyRecaptcha("t")).ok).toBe(true);
   });
 });
+
+describe("verifyRecaptcha fail-closed logging", () => {
+  it("logs the missing production secret once per process", async () => {
+    vi.resetModules();
+    const { verifyRecaptcha: fresh } = await import("./recaptcha");
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubEnv("RECAPTCHA_SECRET_KEY", "");
+    vi.stubEnv("VERCEL_ENV", "production");
+    await fresh("t");
+    await fresh("t");
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error.mock.calls[0]![0]).toContain("RECAPTCHA_SECRET_KEY");
+    error.mockRestore();
+  });
+});

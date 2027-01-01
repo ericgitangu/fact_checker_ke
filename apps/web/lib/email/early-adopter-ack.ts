@@ -93,7 +93,7 @@ function safeHttpUrl(value: string | undefined): string | null {
 /** First whitespace-delimited token, control chars stripped, length-capped. */
 function firstName(raw: string | undefined): string | null {
   if (!raw) return null;
-  // eslint-disable-next-line no-control-regex -- deliberately stripping control chars from user input
+  // deliberately stripping control chars from user input
   const cleaned = raw.replace(/[\u0000-\u001f\u007f]/g, " ").trim();
   const token = cleaned.split(/\s+/)[0] ?? "";
   if (token.length === 0) return null;

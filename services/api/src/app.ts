@@ -101,6 +101,7 @@ export interface BuildAppOptions {
   /** SSE tuning knobs (tests override these to avoid 15s/90s real waits). */
   sseHeartbeatMs?: number;
   sseMaxDurationMs?: number;
+  sseStatusCheckMs?: number;
   logger?: boolean;
   config?: ResolvedConfig;
 }
@@ -394,6 +395,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   );
   await app.register((instance) =>
     sseRoutes(instance, {
+      bffProxySecret: config.bffProxySecret,
       db,
       pubsub,
       capabilityTokenSecret: config.capabilityTokenSecret,
@@ -401,6 +403,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       ipGuard: ipConcurrencyGuard,
       heartbeatMs: options.sseHeartbeatMs,
       maxDurationMs: options.sseMaxDurationMs,
+      statusCheckMs: options.sseStatusCheckMs,
     }),
   );
 

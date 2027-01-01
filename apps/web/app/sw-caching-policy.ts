@@ -25,6 +25,9 @@ export function isMaandamanoRoute({ url }: { url: URL }): boolean {
  * may render instantly, but the network response always wins".
  */
 export function isDynamicRoute({ url }: { url: URL }): boolean {
+  // The event stream is left to the network-only default: caching it would keep
+  // the token-bearing URL and replay old statuses.
+  if (url.pathname.startsWith("/api/submissions/") && url.pathname.endsWith("/events")) return false;
   return (
     url.pathname.startsWith("/checks/") ||
     url.pathname.startsWith("/submissions/") ||

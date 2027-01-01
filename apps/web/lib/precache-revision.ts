@@ -27,7 +27,9 @@ export function precacheRevision(
   for (const file of [...files].sort()) {
     let body: Buffer;
     try {
-      body = readFileSync(resolve(cwd, file));
+      // Read at build time by the static service-worker route; keep Turbopack
+      // from tracing the whole project into the server output.
+      body = readFileSync(/*turbopackIgnore: true*/ resolve(cwd, file));
     } catch (cause) {
       throw new Error(`precacheRevision: cannot read input file "${file}"`, { cause });
     }

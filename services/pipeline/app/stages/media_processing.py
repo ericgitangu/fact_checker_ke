@@ -99,7 +99,7 @@ def _strip_exif(image: Image.Image) -> Image.Image:
     has no `.info` at all — there is nothing to carry forward.
     """
     clean = Image.new(image.mode, image.size)
-    clean.putdata(list(image.getdata()))
+    clean.putdata(image.get_flattened_data())
     return clean
 
 
@@ -110,7 +110,7 @@ def _average_hash(image: Image.Image, *, hash_size: int = 8) -> str:
     fingerprint, not a cryptographic hash; small edits (recompression,
     minor crops) usually keep most bits unchanged, unlike content_hash."""
     small = image.convert("L").resize((hash_size, hash_size), Image.Resampling.LANCZOS)
-    pixels = list(small.getdata())
+    pixels = small.tobytes()  # mode "L": one byte per pixel
     mean = sum(pixels) / len(pixels)
     bits = "".join("1" if p >= mean else "0" for p in pixels)
     return f"{int(bits, 2):0{hash_size * hash_size // 4}x}"

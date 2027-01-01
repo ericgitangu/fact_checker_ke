@@ -34,7 +34,9 @@ export async function POST(
     minScore: 0.5,
   });
   if (!recaptcha.ok) {
-    return NextResponse.json({ error: "recaptcha_failed" }, { status: 400 });
+    const { reason, score, action } = recaptcha;
+    console.warn("[recaptcha] rejected", { reason, score, action });
+    return NextResponse.json({ error: "recaptcha_failed", reason }, { status: 400 });
   }
 
   const { id } = await params;

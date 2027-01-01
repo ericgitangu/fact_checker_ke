@@ -67,7 +67,7 @@ export default async function SignInPage({
 export function sanitizeCallbackUrl(raw: string | string[] | undefined): string {
   const value = Array.isArray(raw) ? raw[0] : raw;
   if (typeof value !== "string" || value === "") return "/";
-  // eslint-disable-next-line no-control-regex -- intentional: these are exactly
+  // intentional: these are exactly
   // the chars browsers normalise ("\"->"/") or strip (tab/CR/LF) to escape origin.
   if (/[\\\u0000-\u001f\u007f]/.test(value)) return "/";
   try {

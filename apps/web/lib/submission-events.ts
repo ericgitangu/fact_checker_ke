@@ -27,6 +27,8 @@ export interface SubmissionEventsCallbacks {
 }
 
 export interface SubmissionEventsOptions {
+  /** SSE capability token from the 202. A query param because EventSource cannot set headers. */
+  token?: string;
   maxReconnectAttempts?: number;
   pollIntervalMs?: number;
   pollBackoffFactor?: number;
@@ -99,6 +101,7 @@ export function subscribeToSubmissionEvents(
     maxPollIntervalMs = 15_000,
     EventSourceCtor,
     fetchImpl = fetch,
+    token,
   } = options;
 
   let closed = false;
@@ -166,7 +169,8 @@ export function subscribeToSubmissionEvents(
       return;
     }
 
-    const es = new Ctor(`/api/submissions/${encodeURIComponent(submissionId)}/events`) as unknown as MinimalEventSource;
+    const query = token ? `?token=${encodeURIComponent(token)}` : "";
+    const es = new Ctor(`/api/submissions/${encodeURIComponent(submissionId)}/events${query}`) as unknown as MinimalEventSource;
     source = es;
 
     es.onopen = () => {
