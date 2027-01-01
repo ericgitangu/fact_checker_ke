@@ -80,6 +80,38 @@ describe.skipIf(!connectionString)("GET /v1/submissions/:id/events (ADR-0018 SSE
     await app.close();
   });
 
+  it("sends a status change that nothing published to pub/sub", async () => {
+    // The hop orchestrator advances submissions without publishing, so the
+    // stream has to notice the change in Postgres itself.
+    const [submission] = await db
+      .insert(schema.submissions)
+      .values({ text: "sse unpublished advance " + randomUUID() })
+      .returning();
+
+    const app = await buildApp({
+      logger: false,
+      config: baseConfig(),
+      pubsub: new InMemoryPubSub(),
+      sseMaxDurationMs: 4_000,
+      sseHeartbeatMs: 50_000,
+      sseStatusCheckMs: 50,
+    });
+
+    const token = await signCapabilityToken(CAPABILITY_SECRET, submission!.id, 90);
+    const startedAt = Date.now();
+    const response = app.inject({ method: "GET", url: `/v1/submissions/${submission!.id}/events?token=${token}` });
+    setTimeout(() => {
+      void db.update(schema.submissions).set({ status: "ready" }).where(eq(schema.submissions.id, submission!.id));
+    }, 200);
+    const res = await response;
+
+    expect(res.body.match(/"status":"received"/g)).toHaveLength(1);
+    expect(res.body.match(/"status":"ready"/g)).toHaveLength(1);
+    // A terminal status ends the stream rather than waiting out the cap.
+    expect(Date.now() - startedAt).toBeLessThan(3_000);
+    await app.close();
+  });
+
   it("rejects a missing capability token with 401", async () => {
     const app = await buildApp({ logger: false, config: baseConfig(), pubsub: new InMemoryPubSub() });
     const res = await app.inject({ method: "GET", url: `/v1/submissions/${randomUUID()}/events` });

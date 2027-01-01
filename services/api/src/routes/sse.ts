@@ -4,6 +4,7 @@ import { schema, type Database } from "@fact-checker-ke/db";
 import type { SubmissionStatus } from "@fact-checker-ke/core";
 import { verifyCapabilityToken } from "../lib/device-token.js";
 import type { PubSub } from "../lib/pubsub.js";
+import { clientIp } from "../lib/client-ip.js";
 import type { ConcurrencyGuard } from "../lib/concurrency-guard.js";
 import { NO_STORE_CACHE_CONTROL } from "../lib/cache-headers.js";
 
@@ -20,12 +21,15 @@ export interface SseRouteDeps {
   db: Database | null;
   pubsub: PubSub;
   capabilityTokenSecret: string;
+  /** When set, the web proxy's `X-BFF-Client-IP` names the viewer. */
+  bffProxySecret?: string | null;
   /** ADR-0018 §5 / red-team C-9: keyed on device token, limit 2. */
   deviceGuard: ConcurrencyGuard;
   /** Coarse IP ceiling (>=50), never the primary guard. */
   ipGuard: ConcurrencyGuard;
   heartbeatMs?: number;
   maxDurationMs?: number;
+  statusCheckMs?: number;
 }
 
 function sseEvent(data: unknown, id?: string): string {
@@ -37,6 +41,7 @@ function sseEvent(data: unknown, id?: string): string {
 export async function sseRoutes(app: FastifyInstance, deps: SseRouteDeps): Promise<void> {
   const heartbeatMs = deps.heartbeatMs ?? 15_000;
   const maxDurationMs = deps.maxDurationMs ?? 90_000;
+  const statusCheckMs = deps.statusCheckMs ?? 3_000;
 
   app.get<{ Params: { id: string } }>("/v1/submissions/:id/events", async (request, reply) => {
     const submissionId = request.params.id;
@@ -68,7 +73,8 @@ export async function sseRoutes(app: FastifyInstance, deps: SseRouteDeps): Promi
     // is the real limit (2); the IP guard is only a coarse ceiling
     // (>=50) so one misbehaving client can't starve an entire CGNAT
     // pool, but a true abuser is still bounded.
-    const ipAllowed = await deps.ipGuard.acquire(request.ip);
+    const ip = clientIp(request, deps.bffProxySecret);
+    const ipAllowed = await deps.ipGuard.acquire(ip);
     if (!ipAllowed) {
       return reply.status(429).send({ error: "too_many_connections", scope: "ip" });
     }
@@ -77,12 +83,12 @@ export async function sseRoutes(app: FastifyInstance, deps: SseRouteDeps): Promi
       deviceAllowed = await deps.deviceGuard.acquire(deviceKey);
     }
     if (!deviceAllowed) {
-      await deps.ipGuard.release(request.ip);
+      await deps.ipGuard.release(ip);
       return reply.status(429).send({ error: "too_many_connections", scope: "device" });
     }
 
     const release = async (): Promise<void> => {
-      await deps.ipGuard.release(request.ip);
+      await deps.ipGuard.release(ip);
       if (deviceKey) await deps.deviceGuard.release(deviceKey);
     };
 
@@ -97,6 +103,7 @@ export async function sseRoutes(app: FastifyInstance, deps: SseRouteDeps): Promi
       return reply.status(404).send({ error: "not_found" });
     }
 
+    const db = deps.db;
     reply.hijack();
     const res = reply.raw;
     res.writeHead(200, {
@@ -109,12 +116,15 @@ export async function sseRoutes(app: FastifyInstance, deps: SseRouteDeps): Promi
     let unsubscribe: (() => Promise<void>) | null = null;
     let heartbeat: NodeJS.Timeout | null = null;
     let deadline: NodeJS.Timeout | null = null;
+    let statusCheck: NodeJS.Timeout | null = null;
+    let lastStatus: string = submission.status;
 
     const close = async (): Promise<void> => {
       if (closed) return;
       closed = true;
       if (heartbeat) clearInterval(heartbeat);
       if (deadline) clearTimeout(deadline);
+      if (statusCheck) clearTimeout(statusCheck);
       if (unsubscribe) await unsubscribe().catch(() => {});
       await release();
       res.end();
@@ -192,11 +202,34 @@ export async function sseRoutes(app: FastifyInstance, deps: SseRouteDeps): Promi
         // stream (at-most-once delivery means Postgres replay on
         // reconnect is the real source of truth anyway).
       }
+      if (parsed.status) lastStatus = parsed.status;
       res.write(sseEvent(parsed, parsed.event_id ?? undefined));
       if (parsed.status && TERMINAL_STATUSES.includes(parsed.status as SubmissionStatus)) {
         void close();
       }
     });
+
+    // Pub/sub alone is not enough: delivery is at-most-once, and the hop
+    // orchestrator advances statuses without publishing. Postgres is the
+    // source of truth, so re-read it while the stream is open.
+    const checkStatus = async (): Promise<void> => {
+      try {
+        const [row] = await db
+          .select({ status: schema.submissions.status, updatedAt: schema.submissions.updatedAt })
+          .from(schema.submissions)
+          .where(eq(schema.submissions.id, submissionId))
+          .limit(1);
+        if (!closed && row && row.status !== lastStatus) {
+          lastStatus = row.status;
+          res.write(sseEvent({ status: row.status, updatedAt: row.updatedAt.toISOString() }));
+          if (TERMINAL_STATUSES.includes(row.status)) await close();
+        }
+      } catch (err) {
+        request.log.warn({ err, submissionId }, "sse status re-check failed");
+      }
+      if (!closed) statusCheck = setTimeout(() => void checkStatus(), statusCheckMs);
+    };
+    if (!closed) statusCheck = setTimeout(() => void checkStatus(), statusCheckMs);
 
     heartbeat = setInterval(() => {
       if (!closed) res.write(": heartbeat\n\n");
