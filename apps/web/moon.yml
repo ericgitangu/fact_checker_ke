@@ -10,6 +10,7 @@ dependsOn:
   - 'core'
   - 'i18n'
   - 'brand'
+  - 'db'
 
 tasks:
   build:
