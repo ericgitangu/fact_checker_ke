@@ -12,10 +12,14 @@ pre-commit:
 
     - name: lint (staged files only)
       glob: '*.{js,jsx,ts,tsx}'
+      env:
+        MOON_PLUGINS_USE_URL_DIST: "true"
       run: moon run :lint --affected --status=staged
 
     - name: contracts drift (only when packages/core/src changed)
       glob: 'packages/core/src/**'
+      env:
+        MOON_PLUGINS_USE_URL_DIST: "true"
       run: moon run core:gen-contracts && git diff --exit-code -- packages/core/generated services/pipeline/app/models/generated.py
 
 commit-msg:
@@ -46,4 +50,6 @@ pre-push:
       # Dev placeholders for site:build's VITE_API_URL production guard --
       # mirrors .github/workflows/ci.yml. Real values come from Vercel at
       # deploy time; these never ship (ADR-0015/0016).
+      env:
+        MOON_PLUGINS_USE_URL_DIST: "true"
       run: VITE_API_URL="${VITE_API_URL:-http://localhost:8080}" VITE_WEB_URL="${VITE_WEB_URL:-http://localhost:3000}" moon ci

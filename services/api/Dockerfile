@@ -45,6 +45,9 @@
 
 FROM dhi.io/node:24-debian12-dev@sha256:57962dc15604fdff694d47b7665fdd6515429fd35dfc90a16cd7cfdbe1d6d41c AS base
 WORKDIR /repo
+# ghcr.io refuses anonymous pulls of moon's toolchain plugins; fetch them from
+# GitHub releases instead (see .github/workflows/ci.yml).
+ENV MOON_PLUGINS_USE_URL_DIST=true
 RUN corepack enable
 # The dhi.io image symlinks node/npm into /usr/local/bin from npm's real
 # global prefix (/opt/nodejs/node-v<ver>/bin -- not on PATH itself), but a

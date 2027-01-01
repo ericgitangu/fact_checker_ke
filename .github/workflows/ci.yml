@@ -3,6 +3,10 @@ on:
   push:
     branches: [main]
   pull_request:
+# ghcr.io refuses anonymous pulls of moon's toolchain plugins (403, seen
+# 2026-12-30 onwards), so moon downloads them from GitHub releases instead.
+env:
+  MOON_PLUGINS_USE_URL_DIST: "true"
 jobs:
   moon-ci:
     # Quoted: the unquoted "affected: " (colon-space) made this a YAML
