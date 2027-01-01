@@ -35,6 +35,7 @@ echo "==> [2/2] services/pipeline: generating Pydantic v2 models"
   uv run datamodel-codegen \
     --input "$REPO_ROOT/packages/core/generated/contracts.schema.json" \
     --input-file-type jsonschema \
+    --formatters ruff-check ruff-format \
     --output app/models/generated.py \
     --output-model-type pydantic_v2.BaseModel \
     --use-subclass-enum \

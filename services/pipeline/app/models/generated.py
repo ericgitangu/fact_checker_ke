@@ -8,22 +8,14 @@ from enum import StrEnum
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import (
-    AnyUrl,
-    AwareDatetime,
-    BaseModel,
-    ConfigDict,
-    EmailStr,
-    Field,
-    RootModel,
-)
+from pydantic import AnyUrl, AwareDatetime, BaseModel, ConfigDict, EmailStr, Field, RootModel
 
 
 class PublishedAt(RootModel[AwareDatetime]):
     root: Annotated[
         AwareDatetime,
         Field(
-            pattern='^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$'
+            pattern="^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
         ),
     ]
 
@@ -53,38 +45,38 @@ class SpanEnd(RootModel[int]):
 
 
 class Attribution(StrEnum):
-    unverified = 'unverified'
-    confirmed = 'confirmed'
-    not_applicable = 'not_applicable'
+    unverified = "unverified"
+    confirmed = "confirmed"
+    not_applicable = "not_applicable"
 
 
 class ClaimType(StrEnum):
-    checkable = 'checkable'
-    opinion = 'opinion'
-    prediction = 'prediction'
-    rhetoric = 'rhetoric'
+    checkable = "checkable"
+    opinion = "opinion"
+    prediction = "prediction"
+    rhetoric = "rhetoric"
 
 
 class CredibilityTier(StrEnum):
-    tier1_primary = 'tier1_primary'
-    tier2_established_media = 'tier2_established_media'
-    tier3_general = 'tier3_general'
-    tier4_unverified = 'tier4_unverified'
+    tier1_primary = "tier1_primary"
+    tier2_established_media = "tier2_established_media"
+    tier3_general = "tier3_general"
+    tier4_unverified = "tier4_unverified"
 
 
 class Date(RootModel[date_aliased]):
     root: Annotated[
         date_aliased,
         Field(
-            pattern='^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$'
+            pattern="^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
         ),
     ]
 
 
 class Platform(StrEnum):
-    youtube = 'youtube'
-    x = 'x'
-    tiktok = 'tiktok'
+    youtube = "youtube"
+    x = "x"
+    tiktok = "tiktok"
 
 
 class Caption(RootModel[str]):
@@ -92,10 +84,10 @@ class Caption(RootModel[str]):
 
 
 class MisinfoStatus(StrEnum):
-    unchecked = 'unchecked'
-    checking = 'checking'
-    clear = 'clear'
-    flagged = 'flagged'
+    unchecked = "unchecked"
+    checking = "checking"
+    clear = "clear"
+    flagged = "flagged"
 
 
 class MisinfoNote(RootModel[str]):
@@ -104,92 +96,92 @@ class MisinfoNote(RootModel[str]):
 
 class DemonstrationMedia(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     id: Annotated[
         UUID,
         Field(
-            pattern='^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$'
+            pattern="^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         ),
     ]
     platform: Platform
-    embed_url: Annotated[AnyUrl, Field(alias='embedUrl')]
+    embed_url: Annotated[AnyUrl, Field(alias="embedUrl")]
     caption: Caption | None
     observed_at: Annotated[
         AwareDatetime,
         Field(
-            alias='observedAt',
-            pattern='^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$',
+            alias="observedAt",
+            pattern="^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
         ),
     ]
-    misinfo_status: Annotated[MisinfoStatus, Field(alias='misinfoStatus')]
-    misinfo_note: Annotated[MisinfoNote | None, Field(alias='misinfoNote')]
+    misinfo_status: Annotated[MisinfoStatus, Field(alias="misinfoStatus")]
+    misinfo_note: Annotated[MisinfoNote | None, Field(alias="misinfoNote")]
 
 
 class DemonstrationStatus(StrEnum):
-    rumoured = 'rumoured'
-    announced = 'announced'
-    confirmed = 'confirmed'
-    ongoing = 'ongoing'
-    ended = 'ended'
-    cancelled = 'cancelled'
+    rumoured = "rumoured"
+    announced = "announced"
+    confirmed = "confirmed"
+    ongoing = "ongoing"
+    ended = "ended"
+    cancelled = "cancelled"
 
 
 class EvidenceItem(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     source_id: Annotated[
         UUID,
         Field(
-            alias='sourceId',
-            pattern='^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
+            alias="sourceId",
+            pattern="^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
         ),
     ]
     quote: Annotated[str, Field(max_length=2000, min_length=1)]
 
 
 class Rating(StrEnum):
-    true = 'True'
-    mostly_true = 'MostlyTrue'
-    misleading = 'Misleading'
-    false = 'False'
-    unproven = 'Unproven'
-    not_checkable = 'NotCheckable'
+    true = "True"
+    mostly_true = "MostlyTrue"
+    misleading = "Misleading"
+    false = "False"
+    unproven = "Unproven"
+    not_checkable = "NotCheckable"
 
 
 class RiskTier(StrEnum):
-    a = 'A'
-    b = 'B'
-    c = 'C'
+    a = "A"
+    b = "B"
+    c = "C"
 
 
 class Source(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     id: Annotated[
         UUID,
         Field(
-            pattern='^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$'
+            pattern="^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         ),
     ]
     url: AnyUrl
     title: Annotated[str, Field(min_length=1)]
     publisher: Annotated[str, Field(min_length=1)]
-    credibility_tier: Annotated[CredibilityTier, Field(alias='credibilityTier')]
+    credibility_tier: Annotated[CredibilityTier, Field(alias="credibilityTier")]
     published_at: Annotated[
         AwareDatetime | None,
         Field(
-            alias='publishedAt',
-            pattern='^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$',
+            alias="publishedAt",
+            pattern="^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
         ),
     ] = None
     retrieved_at: Annotated[
         AwareDatetime,
         Field(
-            alias='retrievedAt',
-            pattern='^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$',
+            alias="retrievedAt",
+            pattern="^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
         ),
     ]
     excerpt: Annotated[str | None, Field(max_length=2000, min_length=1)] = None
@@ -197,93 +189,91 @@ class Source(BaseModel):
 
 class SubmissionInput(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     url: AnyUrl | None = None
     text: Annotated[str | None, Field(max_length=20000, min_length=1)] = None
     quote: Annotated[str | None, Field(max_length=5000, min_length=1)] = None
-    timestamp_sec: Annotated[
-        int | None, Field(alias='timestampSec', ge=0, le=86400)
-    ] = None
+    timestamp_sec: Annotated[int | None, Field(alias="timestampSec", ge=0, le=86400)] = None
     submitted_by: Annotated[
-        str | None, Field(alias='submittedBy', max_length=200, min_length=1)
+        str | None, Field(alias="submittedBy", max_length=200, min_length=1)
     ] = None
 
 
 class SubmissionStatus(StrEnum):
-    received = 'received'
-    analyzing = 'analyzing'
-    analyzed = 'analyzed'
-    verifying = 'verifying'
-    ready = 'ready'
-    failed = 'failed'
-    needs_quote = 'needs_quote'
-    no_checkable_claims = 'no_checkable_claims'
+    received = "received"
+    analyzing = "analyzing"
+    analyzed = "analyzed"
+    verifying = "verifying"
+    ready = "ready"
+    failed = "failed"
+    needs_quote = "needs_quote"
+    no_checkable_claims = "no_checkable_claims"
 
 
 class Interest(StrEnum):
-    premium = 'premium'
-    sponsor = 'sponsor'
-    free = 'free'
+    premium = "premium"
+    sponsor = "sponsor"
+    free = "free"
 
 
 class Status(StrEnum):
-    joined = 'joined'
-    already_joined = 'already_joined'
+    joined = "joined"
+    already_joined = "already_joined"
 
 
 class WaitlistSignupResult(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     status: Status
 
 
 class WaitlistSource(StrEnum):
-    site = 'site'
-    web = 'web'
+    site = "site"
+    web = "web"
 
 
 class Claim(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     id: Annotated[
         UUID,
         Field(
-            pattern='^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$'
+            pattern="^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         ),
     ]
     check_id: Annotated[
         UUID,
         Field(
-            alias='checkId',
-            pattern='^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
+            alias="checkId",
+            pattern="^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
         ),
     ]
     text: Annotated[str, Field(max_length=2000, min_length=1)]
-    claim_type: Annotated[ClaimType, Field(alias='claimType')]
-    span_start: Annotated[SpanStart | None, Field(alias='spanStart')]
-    span_end: Annotated[SpanEnd | None, Field(alias='spanEnd')]
-    named_person: Annotated[bool, Field(alias='namedPerson')]
+    claim_type: Annotated[ClaimType, Field(alias="claimType")]
+    span_start: Annotated[SpanStart | None, Field(alias="spanStart")]
+    span_end: Annotated[SpanEnd | None, Field(alias="spanEnd")]
+    named_person: Annotated[bool, Field(alias="namedPerson")]
     attribution: Attribution
     created_at: Annotated[
         AwareDatetime,
         Field(
-            alias='createdAt',
-            pattern='^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$',
+            alias="createdAt",
+            pattern="^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
         ),
     ]
 
 
 class Demonstration(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     id: Annotated[
         UUID,
         Field(
-            pattern='^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$'
+            pattern="^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         ),
     ]
     title: Annotated[str, Field(max_length=200, min_length=1)]
@@ -292,12 +282,12 @@ class Demonstration(BaseModel):
     status: DemonstrationStatus
     date: Date | None
     summary: Annotated[str, Field(max_length=2000, min_length=1)]
-    source_url: Annotated[AnyUrl | None, Field(alias='sourceUrl')]
+    source_url: Annotated[AnyUrl | None, Field(alias="sourceUrl")]
     updated_at: Annotated[
         AwareDatetime,
         Field(
-            alias='updatedAt',
-            pattern='^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$',
+            alias="updatedAt",
+            pattern="^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
         ),
     ]
     media: Annotated[list[DemonstrationMedia] | None, Field(validate_default=True)] = []
@@ -305,37 +295,37 @@ class Demonstration(BaseModel):
 
 class Submission(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     id: Annotated[
         UUID,
         Field(
-            pattern='^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$'
+            pattern="^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         ),
     ]
     url: AnyUrl | None
     text: str | None
-    submitted_by: Annotated[str | None, Field(alias='submittedBy')]
+    submitted_by: Annotated[str | None, Field(alias="submittedBy")]
     status: SubmissionStatus
     created_at: Annotated[
         AwareDatetime,
         Field(
-            alias='createdAt',
-            pattern='^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$',
+            alias="createdAt",
+            pattern="^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
         ),
     ]
     updated_at: Annotated[
         AwareDatetime,
         Field(
-            alias='updatedAt',
-            pattern='^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$',
+            alias="updatedAt",
+            pattern="^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
         ),
     ]
 
 
 class WaitlistSignupInput(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     email: Annotated[
         EmailStr,
@@ -351,42 +341,42 @@ class WaitlistSignupInput(BaseModel):
 
 class Check(BaseModel):
     model_config = ConfigDict(
-        extra='forbid',
+        extra="forbid",
     )
     id: Annotated[
         UUID,
         Field(
-            pattern='^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$'
+            pattern="^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         ),
     ]
     submission_id: Annotated[
         UUID,
         Field(
-            alias='submissionId',
-            pattern='^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$',
+            alias="submissionId",
+            pattern="^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
         ),
     ]
     summary: Annotated[str, Field(max_length=4000, min_length=1)]
     rating: Rating | None
     claims: list[Claim]
     sources: list[Source]
-    is_draft: Annotated[bool, Field(alias='isDraft')]
-    reviewed_by: Annotated[str | None, Field(alias='reviewedBy')]
+    is_draft: Annotated[bool, Field(alias="isDraft")]
+    reviewed_by: Annotated[str | None, Field(alias="reviewedBy")]
     created_at: Annotated[
         AwareDatetime,
         Field(
-            alias='createdAt',
-            pattern='^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$',
+            alias="createdAt",
+            pattern="^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
         ),
     ]
-    published_at: Annotated[PublishedAt | None, Field(alias='publishedAt')]
+    published_at: Annotated[PublishedAt | None, Field(alias="publishedAt")]
     calibrated_confidence: Annotated[
-        CalibratedConfidence | None, Field(alias='calibratedConfidence')
+        CalibratedConfidence | None, Field(alias="calibratedConfidence")
     ]
     what_would_change_this: Annotated[
-        WhatWouldChangeThis | None, Field(alias='whatWouldChangeThis')
+        WhatWouldChangeThis | None, Field(alias="whatWouldChangeThis")
     ]
     context: Context | None
     evidence: list[EvidenceItem]
-    risk_tier: Annotated[RiskTier | None, Field(alias='riskTier')]
-    virality_score: Annotated[ViralityScore | None, Field(alias='viralityScore')] = None
+    risk_tier: Annotated[RiskTier | None, Field(alias="riskTier")]
+    virality_score: Annotated[ViralityScore | None, Field(alias="viralityScore")] = None
