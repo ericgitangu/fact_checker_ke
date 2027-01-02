@@ -331,6 +331,24 @@ printf '%s' "$REVALIDATE_SECRET" | gcloud secrets versions add fact-checker-ke-r
   --data-file=- --project=master-crossing-435409-r1
 ```
 
+**Rotating an existing key** (do this instead of a bare `versions add`, so the
+old version stops being billed): the script adds the version, starts a new
+revision, runs your check, and only then destroys the superseded versions.
+Destroying cannot be undone, so make `--verify` exercise the new value.
+
+```bash
+printf '%s' "$NEW_SECRET_VALUE" | scripts/gcp/rotate-secret.sh <secret-name> \
+  --project fact-checker-ke --roll <service-name>:africa-south1 \
+  --verify '<command that fails if the new value does not work>'
+```
+
+**After any manual `gcloud run deploy` or rollback**, keep the running images out
+of the Artifact Registry cleanup:
+
+```bash
+scripts/gcp/pin-live-images.sh --project fact-checker-ke
+```
+
 - **YouTube Data API key (primary fetch source, ADR-0032 §"Per-platform
   feasibility").** Free within the 10,000 units/day quota. Env var:
   `YOUTUBE_API_KEY` (constant `YOUTUBE_API_KEY_ENV` in

@@ -227,6 +227,10 @@ if billable_gate "traffic shift"; then
   run gcloud run services update-traffic fact-checker-ke-pipeline --region="$REGION" --to-tags=candidate=100
 fi
 
+# --- Step G2: keep the images Cloud Run now runs out of the registry cleanup ---
+step "G2: pin live images (tags keep-<name> in Artifact Registry)"
+run bash "$REPO_ROOT/scripts/gcp/pin-live-images.sh" --project "${PROJECT_ID}"
+
 # --- Step H/I/J: Vercel build + deploy --prebuilt + promote ---
 if [[ "$SKIP_WEB" -eq 1 ]]; then
   step "H-J: Vercel (web/site) — skipped via --skip-web"
