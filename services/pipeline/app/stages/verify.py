@@ -187,7 +187,9 @@ async def _draft_once(
     # comfortable headroom for context(<=2000c) + rationale(<=4000c) + cited
     # quotes without truncating. (Verified: 1024 reproduced "Unterminated
     # string" on the COVID claim; 3072 returns complete JSON.)
-    raw, usage = await llm.complete_with_usage(prompt, stage="verify", max_tokens=3072)
+    # Adaptive thinking is counted against the same limit, hence 8192: the room
+    # the answer had, plus room to think.
+    raw, usage = await llm.complete_with_usage(prompt, stage="verify", max_tokens=8192)
     draft = _parse_draft(raw)
     # ADR-0023 §2 / AT-0023-2 / AT-0023-3: enforced in code, never trusted
     # from the model.

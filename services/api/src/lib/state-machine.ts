@@ -33,3 +33,14 @@ export async function advanceSubmissionStatus(
 
   return result.length > 0 ? { outcome: "advanced" } : { outcome: "stale_or_duplicate" };
 }
+
+/**
+ * Moves a submission that has not reached a terminal status to `failed`; a
+ * no-op on a terminal one. For when nothing is left to drive it further.
+ */
+export async function failUnfinishedSubmission(db: Database, submissionId: string): Promise<void> {
+  for (const from of ["received", "analyzing", "analyzed", "verifying"] as const) {
+    const { outcome } = await advanceSubmissionStatus(db, { submissionId, from, to: "failed" });
+    if (outcome === "advanced") return;
+  }
+}

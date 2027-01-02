@@ -4,11 +4,12 @@ import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { OutboxEventSchema, SubmissionStatusSchema } from "@fact-checker-ke/core";
 import { schema, type Database } from "@fact-checker-ke/db";
-import type { Publisher } from "../lib/publisher.js";
+import { QSTASH_RETRIES, type Publisher } from "../lib/publisher.js";
 import type { PubSub } from "../lib/pubsub.js";
 import type { SignatureVerifier } from "../lib/internal-auth.js";
 import { drainOutbox, cleanupExpiredIdempotencyKeys, publishOutboxRowInline } from "../lib/outbox.js";
 import { advanceWithInbox } from "../lib/advance.js";
+import { failUnfinishedSubmission } from "../lib/state-machine.js";
 import { runRetentionSweep } from "../lib/retention.js";
 import { runEntitlementSweep } from "../lib/entitlement-sweep.js";
 import { runSubmissionOrchestration } from "../lib/submission-orchestrator.js";
@@ -366,6 +367,13 @@ export async function internalRoutes(app: FastifyInstance, deps: InternalRoutesD
           // instead of re-running — surfaced via the 500 + log below, not
           // silently swallowed into a success.
         });
+      // On QStash's last delivery nothing will drive this submission again,
+      // so show it as failed instead of leaving it at analyzing/verifying.
+      if (Number(request.headers["upstash-retried"]) >= QSTASH_RETRIES) {
+        await failUnfinishedSubmission(deps.db, event.submission_id).catch((markErr: unknown) => {
+          request.log.error({ err: markErr, submissionId: event.submission_id }, "could not mark submission failed");
+        });
+      }
       // Propagate as a 5xx (unlike the producer-side relay's own
       // swallowed-failure convention) so QStash retries this delivery —
       // this route is the CONSUMER of record for submission.received;

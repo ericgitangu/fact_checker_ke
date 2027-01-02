@@ -12,11 +12,17 @@ Prompt caching (ADR-0011 round-2 pricing): the static prefix of a prompt
 the 0.1x cache-read rate on that prefix rather than full input price. The
 untrusted/dynamic suffix (submission, retrieved sources, claim text) is
 never cached, since it differs per call.
+
+Thinking and time limits are set per tier, never left to the model's default
+(see _EXTRACT / _DRAFT). A call fails with LlmCompletionError when it passes
+its deadline or comes back incomplete.
 """
 
 from __future__ import annotations
 
+import asyncio
 import os
+from dataclasses import dataclass
 from typing import Any
 
 from app.models.pipeline_io import UsageRecord
@@ -26,6 +32,31 @@ _HAIKU_MODEL_ENV = "ANTHROPIC_HAIKU_MODEL"
 _SONNET_MODEL_ENV = "ANTHROPIC_SONNET_MODEL"
 _DEFAULT_HAIKU_MODEL = "claude-haiku-4-5"
 _DEFAULT_SONNET_MODEL = "claude-sonnet-5-5"
+
+
+@dataclass(frozen=True)
+class _CallSettings:
+    params: dict[str, Any]
+    # Total for one call, the SDK's own retries and backoff included. A hop
+    # makes at most two calls and must answer within 300s.
+    deadline_s: float
+
+
+# Extraction (analyze, fetch triage) restates the submission as JSON. There is
+# no claim to ground yet, so thinking is off. The deadline leaves room to
+# translate a long submission.
+_EXTRACT = _CallSettings(params={"thinking": {"type": "disabled"}}, deadline_s=45.0)
+
+# The draft verdict weighs sources against the claim and quotes them exactly, so
+# it thinks. Effort is pinned to medium: Sonnet 5.5 defaults to high, and
+# thinking is billed as output. Not yet measured against an eval set.
+_DRAFT = _CallSettings(
+    params={"thinking": {"type": "adaptive"}, "output_config": {"effort": "medium"}},
+    deadline_s=75.0,
+)
+
+# A reply that stopped for one of these is cut off or empty, not an answer.
+_INCOMPLETE_STOP_REASONS = frozenset({"max_tokens", "refusal", "model_context_window_exceeded"})
 
 # ADR-0011 round-2 pricing ($ per MTok, in/out). Opus/Fable intentionally
 # omitted: not routed to by this pipeline (ADR-0011 tiered routing).
@@ -61,6 +92,9 @@ class AnthropicClient(LlmClient):
             else os.environ.get(_HAIKU_MODEL_ENV, _DEFAULT_HAIKU_MODEL)
         )
         self._client: Any = None
+        settings = _DRAFT if is_sonnet else _EXTRACT
+        self._request_params = settings.params
+        self._deadline_s = settings.deadline_s
 
     def _ensure_client(self) -> Any:
         if self._client is None:
@@ -100,16 +134,28 @@ class AnthropicClient(LlmClient):
             content_blocks.append({"type": "text", "text": dynamic_suffix})
 
         try:
-            response = await client.messages.create(
-                model=self._model,
-                max_tokens=max_tokens,
-                messages=[{"role": "user", "content": content_blocks}],
-            )
+            async with asyncio.timeout(self._deadline_s):
+                response = await client.messages.create(
+                    model=self._model,
+                    max_tokens=max_tokens,
+                    messages=[{"role": "user", "content": content_blocks}],
+                    **self._request_params,
+                )
+        except TimeoutError as exc:
+            raise LlmCompletionError(
+                f"Anthropic API call passed its {self._deadline_s:g}s deadline"
+            ) from exc
         except Exception as exc:  # Anthropic SDK raises its own exception
             # hierarchy (APIError, RateLimitError, APITimeoutError, ...);
             # we normalize all of them to the typed LlmCompletionError so
             # callers never need to import the Anthropic SDK's exceptions.
             raise LlmCompletionError(f"Anthropic API call failed: {exc}") from exc
+
+        if response.stop_reason in _INCOMPLETE_STOP_REASONS:
+            raise LlmCompletionError(
+                f"Anthropic response incomplete: stop_reason={response.stop_reason} "
+                f"after {response.usage.output_tokens} output tokens"
+            )
 
         text = "".join(block.text for block in response.content if getattr(block, "type", None) == "text")
         usage = response.usage
